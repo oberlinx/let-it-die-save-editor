@@ -71,7 +71,7 @@ const ACCT_SELECT_STYLE = 'width:100%; background:var(--bg); border:1px solid va
 function accountNameFieldHtml() {
   const nm = SAVE.user.nm != null ? String(SAVE.user.nm) : '';
   const ps = savePlatform(RAW_SAV_ROOT) === 'PS';
-  return `<div class="field"><label>Account Name</label><input type="text" id="acc-name" maxlength="${ACCOUNT_NAME_MAX}" spellcheck="false" autocomplete="off" value="${escapeHtml(nm)}"><div class="capNote" style="margin:4px 0 0;">Up to ${ACCOUNT_NAME_MAX} letters, numbers, spaces, - _ . Your own zombies${ps ? ' and your PSN online id in the save' : ''} take the new name too.</div></div>`;
+  return `<div class="field"><label>Account Name</label><input type="text" id="acc-name" maxlength="${ACCOUNT_NAME_MAX}" spellcheck="false" autocomplete="off" title="Your own zombies${ps ? ' and your PSN online id in the save' : ''} take the new name too" value="${escapeHtml(nm)}"><div class="capNote" style="margin:4px 0 0;">Up to ${ACCOUNT_NAME_MAX} letters, numbers, spaces, - _ .</div></div>`;
 }
 
 // accountTeamFieldsHtml(): the Team and Favorite team dropdowns (Account Details).
