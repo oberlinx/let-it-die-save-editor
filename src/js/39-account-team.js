@@ -71,7 +71,7 @@ const ACCT_SELECT_STYLE = 'width:100%; background:var(--bg); border:1px solid va
 function accountNameFieldHtml() {
   const nm = SAVE.user.nm != null ? String(SAVE.user.nm) : '';
   const ps = savePlatform(RAW_SAV_ROOT) === 'PS';
-  return `<div class="field"><label>Account Name</label><input type="text" id="acc-name" maxlength="${ACCOUNT_NAME_MAX}" spellcheck="false" autocomplete="off" title="Your own zombies${ps ? ' and your PSN online id in the save' : ''} take the new name too" value="${escapeHtml(nm)}"><div class="capNote" style="margin:4px 0 0;">Up to ${ACCOUNT_NAME_MAX} letters, numbers, spaces, - _ .</div></div>`;
+  return `<div class="field"><label>Account Name</label><input type="text" id="acc-name" maxlength="${ACCOUNT_NAME_MAX}" spellcheck="false" autocomplete="off" title="Your own zombies${ps ? ' and your PSN online id in the save' : ''} take the new name too" value="${escapeHtml(nm)}"><div class="capNote" style="margin:4px 0 0;">Up to ${ACCOUNT_NAME_MAX} characters</div></div>`;
 }
 
 // accountTeamFieldsHtml(): the Team and Favorite team dropdowns (Account Details).
@@ -86,8 +86,8 @@ function accountTeamFieldsHtml() {
   const tm = SAVE.teammember || {};
   const since = Number(tm.created) > 0 && String(tm.tid) === cur ? `Member since ${dtFmt(Number(tm.created))}` : '';
   const off = !list.length ? ' disabled title="Load masters.db (or a save with a team list) to pick a team"' : '';
-  return `<div class="field"><label>Team</label><select id="acc-team" style="${ACCT_SELECT_STYLE}"${off}>${teamOpts}</select>${since ? `<div class="capNote" style="margin:4px 0 0;">${escapeHtml(since)}</div>` : ''}</div>
-        <div class="field"><label>Favorite Team</label><select id="acc-fav-team" style="${ACCT_SELECT_STYLE}"${off}>${favOpts}</select></div>`;
+  return `<div class="field"><label>Team</label><select id="acc-team" style="${ACCT_SELECT_STYLE}"${off}>${teamOpts}</select><div class="capNote">${since ? escapeHtml(since) : 'Your TDM team'}</div></div>
+        <div class="field"><label>Favorite Team</label><select id="acc-fav-team" style="${ACCT_SELECT_STYLE}"${off}>${favOpts}</select><div class="capNote">Never your own team</div></div>`;
 }
 
 // wireAccountTeam(): listeners for the name box and the two team dropdowns.

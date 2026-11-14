@@ -110,6 +110,12 @@
     padding: 7px 8px; font-family: var(--mono); font-size: 13px;
   }
   .field input:focus { outline: none; border-color: var(--accent); }
+  /* Account tab: every box in a row the same height, one line of note under each, labels on one line */
+  .acctRow { align-items: start; }
+  .acctRow .field label { display: flex; align-items: center; gap: 6px; min-height: 24px; white-space: nowrap; }
+  .acctRow .field input, .acctRow .field select, .acctRow .valBox { box-sizing: border-box; height: 34px; }
+  .acctRow .valBox { display: flex; align-items: center; gap: 8px; background: var(--bg); border: 1px solid var(--panel-border); padding: 7px 8px; font-family: var(--mono); font-size: 13px; overflow: hidden; }
+  .acctRow .capNote { margin: 4px 0 0; min-height: 13px; }
 
   .charTabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
   .charTab {
