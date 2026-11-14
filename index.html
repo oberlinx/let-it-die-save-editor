@@ -182,9 +182,13 @@
   .badge.current { border-color: var(--good); color: var(--good-bright); }
 
   .bankTable { display: flex; flex-direction: column; gap: 10px; margin-bottom: 6px; }
-  .bankRow { display: grid; grid-template-columns: 140px 1fr 1fr 150px auto; gap: 10px; align-items: end; padding: 8px; background: var(--bg); border: 1px solid var(--panel-border); }
-  .bankLabel { font-size: 12px; color: var(--text-dim); padding-bottom: 8px; }
-  .bankCap { font-size: 11px; color: var(--text-faint); padding-bottom: 8px; }
+  .bankRow { display: grid; grid-template-columns: 140px 1fr 1fr 150px auto; gap: 10px; align-items: start; padding: 8px; background: var(--bg); border: 1px solid var(--panel-border); }
+  .bankRow .field label { display: flex; align-items: center; min-height: 24px; white-space: nowrap; }
+  .bankRow select, .bankRow input { box-sizing: border-box; height: 34px; width: 100%; }
+  .bankRow .capNote { margin: 4px 0 0; min-height: 13px; }
+  .bankLabel, .bankCap, .bankRow > div:last-child { margin-top: 28px; height: 34px; display: flex; align-items: center; }
+  .bankLabel { gap: 8px; font-size: 12px; color: var(--text-dim); }
+  .bankCap { font-size: 11px; color: var(--text-faint); }
   .bankCap.over { color: var(--accent-bright); font-weight: bold; }
 
   .subTabs { display: flex; gap: 6px; margin-bottom: 12px; }
@@ -413,7 +417,8 @@
     #statusbar .sbfile, #statusbar .sbsep { display: none; }
     header { position: static; }
     .bankRow { grid-template-columns: 1fr 1fr; }
-    .bankRow .bankLabel { grid-column: 1 / -1; }
+    .bankRow .bankLabel { grid-column: 1 / -1; margin-top: 0; }
+    .bankRow .bankCap, .bankRow > div:last-child { margin-top: 0; }
     .block-head { flex-wrap: wrap; gap: 8px; }
     .block-head > div { flex-wrap: wrap; min-width: 0; }
     .subTabs { flex-wrap: wrap; }
@@ -17534,7 +17539,7 @@ function blockRestroom() {
   return `<section class="block">
     <div class="block-head"><div><div class="eyebrow">Account</div><h2>Restroom</h2></div></div>
     <div class="block-body">
-      <div class="field" style="max-width:380px;"><label>Restroom size</label><select id="restroom-level">${opts}</select></div>
+      <div class="field" style="max-width:380px;"><label>Restroom size</label><select id="restroom-level" style="width:100%; box-sizing:border-box; height:34px; background:var(--bg); border:1px solid var(--panel-border); color:var(--text); padding:7px 8px; font-family:var(--mono);">${opts}</select></div>
       <div class="capNote">Raising the size is free here and instant (no Kill Coins, no building time). Lowering removes the last cells; if one of them holds a prisoner you are asked whether to release it first. The game always shows at least one cell. Taking cells away is not something the game does itself, so keep a backup.</div>
       ${list}
       <div class="capNote">Release frees the prisoner like the game does and adds the SPLithium in its cell to your account, up to your tank's cap (${cap.toLocaleString()}). You can release at any time.</div>

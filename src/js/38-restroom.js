@@ -102,7 +102,7 @@ function blockRestroom() {
   return `<section class="block">
     <div class="block-head"><div><div class="eyebrow">Account</div><h2>Restroom</h2></div></div>
     <div class="block-body">
-      <div class="field" style="max-width:380px;"><label>Restroom size</label><select id="restroom-level">${opts}</select></div>
+      <div class="field" style="max-width:380px;"><label>Restroom size</label><select id="restroom-level" style="width:100%; box-sizing:border-box; height:34px; background:var(--bg); border:1px solid var(--panel-border); color:var(--text); padding:7px 8px; font-family:var(--mono);">${opts}</select></div>
       <div class="capNote">Raising the size is free here and instant (no Kill Coins, no building time). Lowering removes the last cells; if one of them holds a prisoner you are asked whether to release it first. The game always shows at least one cell. Taking cells away is not something the game does itself, so keep a backup.</div>
       ${list}
       <div class="capNote">Release frees the prisoner like the game does and adds the SPLithium in its cell to your account, up to your tank's cap (${cap.toLocaleString()}). You can release at any time.</div>
