@@ -227,7 +227,10 @@ function reviewDiff(A, B, rawA, rawB) {
   const chrName = cid => { const c = arr(bS.chrs).concat(arr(aS.chrs)).find(x => x.cid === cid); return c ? c.name || cid : cid || '—'; };
   // Keys with their own sections below (or ignored) are skipped in the generic scalar loop.
   // (also used again by "Other parts" so a key is never reported twice)
-  const done = new Set([ 'chrs', 'chrslots', 'psskls', 'hubcustom', 'mstlvl', 'vip', 'modified', 'uid' ]);
+  // (team_id/favorite_team and the adapter's copies tid/jointeams get their own lines from teamReviewLines)
+  const done = new Set([ 'chrs', 'chrslots', 'psskls', 'hubcustom', 'mstlvl', 'vip', 'modified', 'uid', 'team_id', 'favorite_team', 'tid', 'jointeams' ]);
+  // account name, team, favorite team and the kidnap records a team change moved (39-account-team.js)
+  for (const l of teamReviewLines(A, B, rawA, rawB)) acc.lines.push(l);
   for (const k of new Set(Object.keys(aS).concat(Object.keys(bS)))) {
     if (done.has(k)) continue;
     const a = aS[k], b = bS[k];
@@ -468,7 +471,9 @@ function reviewDiff(A, B, rawA, rawB) {
     if (!((a && typeof a === 'object') || (b && typeof b === 'object'))) continue;
     if (JSON.stringify(a) !== JSON.stringify(b)) note(k);
   }
-  for (const k of [ 'all_quests', 'prison', 'playlog', 'hitchart', 'teams', 'dests' ]) if (JSON.stringify(A[k]) !== JSON.stringify(B[k])) note(k);
+  // (prison rows carry their kidnap record; a team change's record edits are listed in Account, so they are left out here)
+  const noAbduct = x => JSON.stringify(x, (k, v) => k === 'abduct' ? undefined : v);
+  for (const k of [ 'all_quests', 'prison', 'playlog', 'hitchart', 'teams', 'dests' ]) if ((k === 'prison' ? noAbduct(A[k]) !== noAbduct(B[k]) : JSON.stringify(A[k]) !== JSON.stringify(B[k]))) note(k);
   if (JSON.stringify(rawA.force_shutdown_counts || {}) !== JSON.stringify(rawB.force_shutdown_counts || {})) note('force_shutdown_counts');
   if (DATE_RULES.length) ot.lines.push('Dates fixed by the Dates tab rules');
   // carried currency edited on the Current Run tab (compares the fighter in the run before and after)
@@ -612,8 +617,11 @@ function saveReportText(opts) {
   const pts = arr(AP && AP.pts), ps = pts.filter(p => Number(p.platform) === 1).length, open = arr(AP && AP.partresearch).filter(r => Number(r.is_open)).length;
   L.push(`masters.db: ${n(pts.length)} parts, ${n(ps)} PS-only, ${n(open)} open blueprints${ps === 88 && open === 1337 ? ' (matches the stock PC game)' : ' (differs from the stock PC game: 88 PS-only, 1,337 open; modded?)'}`);
   head('Account');
-  if (!hide) L.push(`Name: ${u.nm || u.olid || '—'}`);
+  // the name as edited on the Account tab, else as loaded
+  const accName = (SAVE.user && SAVE.user.nm) || u.nm;
+  if (!hide) L.push(`Name: ${accName || u.olid || '—'}`);
   L.push(`Rank ${n(soul.rank)} · TDM points ${n(soul.tdm_point)}`);
+  L.push(`Team: ${teamLabel(soul.team_id)} · Favorite team: ${teamLabel(soul.favorite_team)}`);
   L.push(`Kill Coins in the Bank: ${n(soul.free_money)} (Bank level ${n(soul.safe_level)}, limit ${n(bankCapacityForLevel(soul.safe_level != null ? soul.safe_level : 1))})`);
   L.push(`SPLithium: ${n(soul.spirit)} · Bloodnium: ${n(soul.bloodnium_point)}`);
   const v = soul.vip || {}, plan = vipPlanOf(v);
@@ -652,7 +660,7 @@ function saveReportText(opts) {
   let names = hide ? chrs.map(c => c.name).filter(Boolean).sort((a, b) => b.length - a.length) : [];
   for (const it of items) {
     let t = reportPlain(it.text);
-    if (hide) { for (const nm of names) t = t.split(nm).join('[fighter]'); if (u.nm) t = t.split(u.nm).join('[account]'); }
+    if (hide) { for (const nm of names) t = t.split(nm).join('[fighter]'); for (const an of new Set([ u.nm, accName ].filter(Boolean))) t = t.split(an).join('[account]'); }
     L.push(`[${it.level.toUpperCase()}] ${t}`);
   }
   L.push('');

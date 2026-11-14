@@ -810,6 +810,9 @@ function runSaveCheck() {
   });
 
   // the unknown ids themselves are removed by the research and inventory items above, so point there when they're listed
+  // team record, unknown team, favorite = own team, kidnap records with the own team on the other side (39-account-team.js)
+  safe('team', () => teamCheckItems(add));
+
   safe('masters.db match', () => {
     const t = uiMastersCheckItem();
     if (!t) return;

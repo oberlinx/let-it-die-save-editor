@@ -263,6 +263,8 @@ function adaptFullDumpToLegacyShape(rawRoot) {
       revenge: []
     },
     teams: arr(root.team),
+    // the player's team record (soul.team_id is the team); edited by the Account tab (39-account-team.js)
+    teammember: root.teammember && typeof root.teammember === 'object' ? JSON.parse(JSON.stringify(root.teammember)) : null,
     user_research: arr(root.soul && root.soul.partresearch && root.soul.partresearch.user),
     accountId: mainUid,
     __rawSavRoot: rawRoot,

@@ -276,7 +276,9 @@ function startSave(soul) {
     dests: {
       revenge: []
     },
-    teams: []
+    teams: [],
+    teammember: null,
+    abductTeam: {}
   };
   // a brand-new account needs at least one fighter
   // A save with no fighters still gets one on-screen placeholder so the Fighters tab can draw, but it is

@@ -291,7 +291,7 @@ function uiReverts() {
   // Values are cloned when put back so the undone SAVE does not share objects with the UI.origObj snapshot, which must stay pristine for later undos.
   const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
   for (const k of new Set(Object.keys(aS).concat(Object.keys(bS)))) {
-    if ([ 'chrs', 'chrslots', 'psskls', 'hubcustom', 'mstlvl', 'vip', 'modified', 'uid', 'crntcid' ].includes(k)) continue;
+    if ([ 'chrs', 'chrslots', 'psskls', 'hubcustom', 'mstlvl', 'vip', 'modified', 'uid', 'crntcid', 'team_id', 'favorite_team', 'tid', 'jointeams' ].includes(k)) continue;
     const a = aS[k], b = bS[k];
     if ((a && typeof a === 'object') || (b && typeof b === 'object') || a === b) continue;
     if (k === 'tdm_rank') continue; // follows the points (the tdm_point undo restores the rank too)
@@ -300,6 +300,8 @@ function uiReverts() {
       if (k === 'tdm_point') { if (aS.tdm_rank === undefined) delete SAVE.soul.tdm_rank; else SAVE.soul.tdm_rank = aS.tdm_rank; }
     }));
   }
+  // account name, team (with its join record and kidnap records) and favorite team
+  teamReverts(map, A, back, clone);
   const va = aS.vip || {}, vb = bS.vip || {};
   const vipLabel = { vip_flag: 'Express member', vip_type: 'Express Pass kind', vip_pass_num: '30-Day passes held', oneday_vip_pass_num: '1-Day passes held', expired_time: 'VIP expires', automatic_renewal: 'VIP auto-renew' };
   for (const k of new Set(Object.keys(va).concat(Object.keys(vb)))) if (!same(va[k], vb[k])) map.set(`${vipLabel[k] || 'VIP ' + k}: ${reviewVal(k, va[k])} → ${reviewVal(k, vb[k])}`, back(() => { SAVE.soul.vip = SAVE.soul.vip || {}; if (va[k] === undefined) delete SAVE.soul.vip[k]; else SAVE.soul.vip[k] = clone(va[k]); }));

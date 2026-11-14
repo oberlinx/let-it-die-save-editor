@@ -346,7 +346,7 @@ async function loadSaveFiles(files) {
       document.getElementById('btn-report').disabled = false;
     }
     // keys other than soul that are copied from the loaded files into SAVE
-    const overlayKeys = [ 'user', 'cl', 'all_quests', 'playlog', 'hitchart', 'loading_announces', 'user_config_menu', 'user_research', 'presents', 'prison', 'fortsetting', 'dests', 'teams' ];
+    const overlayKeys = [ 'user', 'cl', 'all_quests', 'playlog', 'hitchart', 'loading_announces', 'user_config_menu', 'user_research', 'presents', 'prison', 'fortsetting', 'dests', 'teams', 'teammember' ];
     const found = {};
     for (const {obj: obj} of parsed) {
       if (!matchesMain(obj)) continue;
@@ -377,6 +377,8 @@ async function loadSaveFiles(files) {
     SAVE.dests = SAVE.dests || {};
     SAVE.dests.revenge = arr(SAVE.dests.revenge);
     SAVE.teams = arr(SAVE.teams);
+    // kidnap record edits made by a team change on the Account tab, keyed by abid (none when a save is loaded)
+    SAVE.abductTeam = {};
     SAVE.cl = SAVE.cl || {};
     SAVE.cl.slots = arr(SAVE.cl.slots);
     SAVE.cl.pts = arr(SAVE.cl.pts);

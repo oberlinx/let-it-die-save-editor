@@ -109,6 +109,37 @@ const SCENARIOS = [
     check: () => ''
   },
   {
+    name: 'Change team and account name',
+    // a team that holds one of the player's fighters, else a Restroom prisoner's team, else the favorite team, else any
+    // other team: so the kidnap, prisoner and favorite rules get exercised when the save has them
+    applies: ed => !!ed.run('SAVE') && ed.run('teamChoices()').length > 1,
+    apply(ed) {
+      const raw = ed.run('RAW_SAV_ROOT'), uid = String(raw.user.uid), cur = String(raw.soul.team_id || '');
+      const ab = Array.isArray(raw.abduct) ? raw.abduct : [];
+      const prison = new Set(ed.run('SAVE.prison').map(p => p.abid).filter(Boolean));
+      const held = ab.find(a => String(a.vuid) === uid && String(a.cuid) !== uid && a.state === 'CONCILIATE');
+      const pris = ab.find(a => prison.has(a.abid) && String(a.cuid) === uid && Number(a.vtid) > 0);
+      const fav = String(raw.soul.favorite_team || '');
+      const other = ed.run('teamChoices()').map(t => t.tid).find(t => t !== cur);
+      const target = held ? String(held.ctid) : pris ? String(pris.vtid) : fav && fav !== cur ? fav : other;
+      ed.run('teamChange')(target);
+      ed.run('SAVE').user.nm = 'Test_Name1';
+      return { label: `team ${cur || 'none'} → ${target}${held ? ' (kidnapper\'s team)' : pris ? ' (prisoner\'s team)' : fav === target ? ' (favorite)' : ''}`, target, uid, held: held && held.abid, pris: pris && pris.abid, oldName: raw.user.nm };
+    },
+    check(ctx, built) {
+      const ab = Array.isArray(built.abduct) ? built.abduct : [];
+      if (built.soul.team_id !== ctx.target) return `team_id is ${built.soul.team_id}, not ${ctx.target}`;
+      if (!built.teammember || String(built.teammember.tid) !== ctx.target) return 'teammember.tid does not match the team';
+      if (String(built.soul.favorite_team || '') === ctx.target) return 'the favorite team is the player\'s own team';
+      if (ctx.held) { const a = ab.find(x => x.abid === ctx.held); if (!a || String(a.ctid) === ctx.target) return 'a fighter is still held by the player\'s own team'; }
+      if (ctx.pris) { const a = ab.find(x => x.abid === ctx.pris); if (!a || String(a.vtid) === ctx.target) return 'a prisoner is still from the player\'s own team'; }
+      if (built.user.nm !== 'Test_Name1') return 'the account name was not written';
+      const z = built.zombie && built.zombie.zmbs || {};
+      for (const k of Object.keys(z)) for (const x of Array.isArray(z[k]) ? z[k] : []) if (x && String(x.zuid) === ctx.uid && x.name === ctx.oldName) return 'one of the player\'s zombies kept the old name';
+      return '';
+    }
+  },
+  {
     name: 'Save check fixes',
     applies: ed => ed.run('HEALTH.items').some(it => it.fix),
     apply(ed) {

@@ -431,6 +431,11 @@ function buildRawSavRootFromSave(SAVE, rawRoot, mainUid) {
   const currentPrisonAbids = new Set(SAVE.prison.map(p => p.abid).filter(Boolean));
   const releasedAbids = new Set([ ...origPrisonAbids ].filter(a => !currentPrisonAbids.has(a)));
   if (releasedAbids.size) root.abduct = (Array.isArray(root.abduct) ? root.abduct : []).map(a => releasedAbids.has(a.abid) && a.state === 'CONCILIATE' ? Object.assign({}, a, { state: 'TIMEOVER' }) : a);
+  // team change (Account tab): kidnap records moved to another team ({abid: {vtid?, ctid?}}, see 39-account-team.js)
+  const abductTeam = SAVE.abductTeam && typeof SAVE.abductTeam === 'object' ? SAVE.abductTeam : {};
+  if (Object.keys(abductTeam).length && Array.isArray(root.abduct)) root.abduct = root.abduct.map(a => a && abductTeam[a.abid] ? Object.assign({}, a, abductTeam[a.abid]) : a);
+  // the player's team record; only written when it changed, so an unedited save keeps the game's object as it was
+  if (SAVE.teammember && typeof SAVE.teammember === 'object' && JSON.stringify(SAVE.teammember) !== JSON.stringify(rawRoot.teammember)) root.teammember = JSON.parse(JSON.stringify(SAVE.teammember));
   // VIP: write back under the game's key names, keeping unknown VIP fields from the raw save
   const v = SAVE.soul.vip || {};
   root.soul.vip = Object.assign({}, rawRoot.soul && rawRoot.soul.vip || {}, {
@@ -460,7 +465,8 @@ function buildRawSavRootFromSave(SAVE, rawRoot, mainUid) {
   for (const k of [ 'dchrs', 'quests', 'freezer_level', 'crntcid' ]) if (!(k in rawSoul)) delete root.soul[k];
   if (rawSoul.waiting && !Array.isArray(rawSoul.waiting) && !(SAVE.soul.waiting || []).length) root.soul.waiting = rawSoul.waiting;
   // The name is copied elsewhere in the save, so renaming only user.nm would leave the old name on those places.
-  // user profile; if the player name changed also update places that copy the name (olid, zombies)
+  // user profile; if the player name changed also update places that copy the name: olid (PlayStation saves, the PSN
+  // online id equals the name) and the player's own zombies (zuid = the account; an AI zombie with the same name is left alone)
   root.user = Object.assign({}, root.user, SAVE.user);
   const oldName = rawRoot.user && rawRoot.user.nm;
   const newName = SAVE.user.nm;
@@ -468,7 +474,7 @@ function buildRawSavRootFromSave(SAVE, rawRoot, mainUid) {
     if (root.user.olid === oldName) root.user.olid = newName;
     const zmbs = root.zombie && root.zombie.zmbs;
     if (zmbs && typeof zmbs === 'object') {
-      for (const k of Object.keys(zmbs)) for (const z of arr(zmbs[k])) if (z && z.name === oldName) z.name = newName;
+      for (const k of Object.keys(zmbs)) for (const z of arr(zmbs[k])) if (z && z.name === oldName && (z.zuid == null || String(z.zuid) === String(mainUid))) z.name = newName;
     }
   }
   // defense lineup (Defense tab): the game writes {} when nobody defends

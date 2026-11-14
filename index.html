@@ -1872,6 +1872,8 @@ function adaptFullDumpToLegacyShape(rawRoot) {
       revenge: []
     },
     teams: arr(root.team),
+    // the player's team record (soul.team_id is the team); edited by the Account tab (39-account-team.js)
+    teammember: root.teammember && typeof root.teammember === 'object' ? JSON.parse(JSON.stringify(root.teammember)) : null,
     user_research: arr(root.soul && root.soul.partresearch && root.soul.partresearch.user),
     accountId: mainUid,
     __rawSavRoot: rawRoot,
@@ -2312,6 +2314,11 @@ function buildRawSavRootFromSave(SAVE, rawRoot, mainUid) {
   const currentPrisonAbids = new Set(SAVE.prison.map(p => p.abid).filter(Boolean));
   const releasedAbids = new Set([ ...origPrisonAbids ].filter(a => !currentPrisonAbids.has(a)));
   if (releasedAbids.size) root.abduct = (Array.isArray(root.abduct) ? root.abduct : []).map(a => releasedAbids.has(a.abid) && a.state === 'CONCILIATE' ? Object.assign({}, a, { state: 'TIMEOVER' }) : a);
+  // team change (Account tab): kidnap records moved to another team ({abid: {vtid?, ctid?}}, see 39-account-team.js)
+  const abductTeam = SAVE.abductTeam && typeof SAVE.abductTeam === 'object' ? SAVE.abductTeam : {};
+  if (Object.keys(abductTeam).length && Array.isArray(root.abduct)) root.abduct = root.abduct.map(a => a && abductTeam[a.abid] ? Object.assign({}, a, abductTeam[a.abid]) : a);
+  // the player's team record; only written when it changed, so an unedited save keeps the game's object as it was
+  if (SAVE.teammember && typeof SAVE.teammember === 'object' && JSON.stringify(SAVE.teammember) !== JSON.stringify(rawRoot.teammember)) root.teammember = JSON.parse(JSON.stringify(SAVE.teammember));
   // VIP: write back under the game's key names, keeping unknown VIP fields from the raw save
   const v = SAVE.soul.vip || {};
   root.soul.vip = Object.assign({}, rawRoot.soul && rawRoot.soul.vip || {}, {
@@ -2341,7 +2348,8 @@ function buildRawSavRootFromSave(SAVE, rawRoot, mainUid) {
   for (const k of [ 'dchrs', 'quests', 'freezer_level', 'crntcid' ]) if (!(k in rawSoul)) delete root.soul[k];
   if (rawSoul.waiting && !Array.isArray(rawSoul.waiting) && !(SAVE.soul.waiting || []).length) root.soul.waiting = rawSoul.waiting;
   // The name is copied elsewhere in the save, so renaming only user.nm would leave the old name on those places.
-  // user profile; if the player name changed also update places that copy the name (olid, zombies)
+  // user profile; if the player name changed also update places that copy the name: olid (PlayStation saves, the PSN
+  // online id equals the name) and the player's own zombies (zuid = the account; an AI zombie with the same name is left alone)
   root.user = Object.assign({}, root.user, SAVE.user);
   const oldName = rawRoot.user && rawRoot.user.nm;
   const newName = SAVE.user.nm;
@@ -2349,7 +2357,7 @@ function buildRawSavRootFromSave(SAVE, rawRoot, mainUid) {
     if (root.user.olid === oldName) root.user.olid = newName;
     const zmbs = root.zombie && root.zombie.zmbs;
     if (zmbs && typeof zmbs === 'object') {
-      for (const k of Object.keys(zmbs)) for (const z of arr(zmbs[k])) if (z && z.name === oldName) z.name = newName;
+      for (const k of Object.keys(zmbs)) for (const z of arr(zmbs[k])) if (z && z.name === oldName && (z.zuid == null || String(z.zuid) === String(mainUid))) z.name = newName;
     }
   }
   // defense lineup (Defense tab): the game writes {} when nobody defends
@@ -2733,7 +2741,7 @@ async function loadSaveFiles(files) {
       document.getElementById('btn-report').disabled = false;
     }
     // keys other than soul that are copied from the loaded files into SAVE
-    const overlayKeys = [ 'user', 'cl', 'all_quests', 'playlog', 'hitchart', 'loading_announces', 'user_config_menu', 'user_research', 'presents', 'prison', 'fortsetting', 'dests', 'teams' ];
+    const overlayKeys = [ 'user', 'cl', 'all_quests', 'playlog', 'hitchart', 'loading_announces', 'user_config_menu', 'user_research', 'presents', 'prison', 'fortsetting', 'dests', 'teams', 'teammember' ];
     const found = {};
     for (const {obj: obj} of parsed) {
       if (!matchesMain(obj)) continue;
@@ -2764,6 +2772,8 @@ async function loadSaveFiles(files) {
     SAVE.dests = SAVE.dests || {};
     SAVE.dests.revenge = arr(SAVE.dests.revenge);
     SAVE.teams = arr(SAVE.teams);
+    // kidnap record edits made by a team change on the Account tab, keyed by abid (none when a save is loaded)
+    SAVE.abductTeam = {};
     SAVE.cl = SAVE.cl || {};
     SAVE.cl.slots = arr(SAVE.cl.slots);
     SAVE.cl.pts = arr(SAVE.cl.pts);
@@ -3063,7 +3073,9 @@ function startSave(soul) {
     dests: {
       revenge: []
     },
-    teams: []
+    teams: [],
+    teammember: null,
+    abductTeam: {}
   };
   // a brand-new account needs at least one fighter
   // A save with no fighters still gets one on-screen placeholder so the Fighters tab can draw, but it is
@@ -3392,7 +3404,7 @@ function accountIcon(label, h) {
   const name = { 'Kill Coins': 'Money_1', 'SPLithium': 'Spirit_1', 'Bloodnium': 'Blood_1' }[label];
   return name ? iconSpan(name, h) : '';
 }
-// blockCurrency(): the Account tab: read-only account id/name, TDM points (rank is derived from
+// blockCurrency(): the Account tab: read-only account id, account name, TDM points, team and favorite team (39-account-team.js) (rank is derived from
 // the points via tdmRankForPoints), the two bank rows, the remaining plain currencies from
 // currencyFields() (each with an optional hard cap in data-max), and the mastery block.
 // Returns an HTML string.
@@ -3400,7 +3412,7 @@ function blockCurrency() {
   const soul = SAVE.soul;
   // rank comes from masters.db thresholds, so it is shown read-only: editing points is the only way to change it
   const rank = tdmRankForPoints(soul.tdm_point || 0, AP);
-  return `<section class="block">\n    <div class="block-head"><div><div class="eyebrow">Account</div><h2>Account Details</h2></div></div>\n    <div class="block-body">\n      <div class="grid" style="margin-bottom:14px;">\n        <div class="field"><label>Account ID <span class="id">(${accountPlatform().idLabel})</span></label><div id="acc-psnacid" style="padding:8px 0; font-size:14px; word-break:break-all;">${escapeHtml(SAVE.user.psnacid != null && SAVE.user.psnacid !== '' ? String(SAVE.user.psnacid) : '—')}${accountPlatform().badge}</div></div>\n        <div class="field"><label>Account Name <span class="id">(read only)</span></label><div id="acc-name" style="padding:8px 0; font-size:14px; word-break:break-all;"><b>${escapeHtml(SAVE.user.nm != null && SAVE.user.nm !== '' ? String(SAVE.user.nm) : '—')}</b></div></div>\n        <div class="field"><label>TDM Points</label><input type="number" id="tdm-point" min="0" max="${tdmPointMax()}" step="1" value="${soul.tdm_point || 0}"></div>\n        <div class="field"><label>TDM Rank <span class="id">(from the points)</span></label><div style="padding:4px 0; font-size:14px; word-break:break-all;">${tdmRankIcon(rank, 32)}${escapeHtml(rank ? formatTdmRank(resolveName(rank.name)) || rank.id : soul.tdm_rank || '?')}</div></div>\n      </div>\n      <div class="eyebrow" style="margin-bottom:8px;">Bank-limited currencies</div>\n      <div class="bankTable">\n        ${bankRow(soul, 'money', 'Kill Coins', 'safe_level', 'free_money')}\n        ${bankRow(soul, 'spirit', 'SPLithium', 'spirit_tank_level', 'spirit')}\n      </div>\n      <div class="grid">\n        ${currencyFields().map(([f, label, cap]) => `\n          <div class="field">\n            <label style="white-space:nowrap;">${accountIcon(label, 22)}${label}${cap ? ` (max ${cap.toLocaleString()})` : ''}</label>\n            <input type="text" inputmode="numeric" data-currency="${f}" ${cap ? `data-max="${cap}"` : ''} value="${(soul[f] != null ? soul[f] : 0).toLocaleString()}">${f === 'recycle_point' ? `<div class="capNote" style="margin:4px 0 0;">In game, anything earned over the max is lost.</div>` : ''}\n          </div>`).join('')}\n      </div>\n      ${masteryBlockHtml()}\n    </div>\n  </section>`;
+  return `<section class="block">\n    <div class="block-head"><div><div class="eyebrow">Account</div><h2>Account Details</h2></div></div>\n    <div class="block-body">\n      <div class="grid" style="margin-bottom:14px;">\n        <div class="field"><label>Account ID <span class="id">(${accountPlatform().idLabel})</span></label><div id="acc-psnacid" style="padding:8px 0; font-size:14px; word-break:break-all;">${escapeHtml(SAVE.user.psnacid != null && SAVE.user.psnacid !== '' ? String(SAVE.user.psnacid) : '—')}${accountPlatform().badge}</div></div>\n        ${accountNameFieldHtml()}\n        <div class="field"><label>TDM Points</label><input type="number" id="tdm-point" min="0" max="${tdmPointMax()}" step="1" value="${soul.tdm_point || 0}"></div>\n        <div class="field"><label>TDM Rank <span class="id">(from the points)</span></label><div style="padding:4px 0; font-size:14px; word-break:break-all;">${tdmRankIcon(rank, 32)}${escapeHtml(rank ? formatTdmRank(resolveName(rank.name)) || rank.id : soul.tdm_rank || '?')}</div></div>\n        ${accountTeamFieldsHtml()}\n      </div>\n      <div class="eyebrow" style="margin-bottom:8px;">Bank-limited currencies</div>\n      <div class="bankTable">\n        ${bankRow(soul, 'money', 'Kill Coins', 'safe_level', 'free_money')}\n        ${bankRow(soul, 'spirit', 'SPLithium', 'spirit_tank_level', 'spirit')}\n      </div>\n      <div class="grid">\n        ${currencyFields().map(([f, label, cap]) => `\n          <div class="field">\n            <label style="white-space:nowrap;">${accountIcon(label, 22)}${label}${cap ? ` (max ${cap.toLocaleString()})` : ''}</label>\n            <input type="text" inputmode="numeric" data-currency="${f}" ${cap ? `data-max="${cap}"` : ''} value="${(soul[f] != null ? soul[f] : 0).toLocaleString()}">${f === 'recycle_point' ? `<div class="capNote" style="margin:4px 0 0;">In game, anything earned over the max is lost.</div>` : ''}\n          </div>`).join('')}\n      </div>\n      ${masteryBlockHtml()}\n    </div>\n  </section>`;
 }
 
 // wireCurrency(): listeners for the Account tab.
@@ -3476,6 +3488,7 @@ function wireCurrency() {
     });
   });
   wireMastery();
+  wireAccountTeam();
 }
 
 // updateBankCapDisplay(): refresh just the "cap: N -- OVER CAP" label for one bank without a full
@@ -13872,6 +13885,9 @@ function runSaveCheck() {
   });
 
   // the unknown ids themselves are removed by the research and inventory items above, so point there when they're listed
+  // team record, unknown team, favorite = own team, kidnap records with the own team on the other side (39-account-team.js)
+  safe('team', () => teamCheckItems(add));
+
   safe('masters.db match', () => {
     const t = uiMastersCheckItem();
     if (!t) return;
@@ -15172,7 +15188,10 @@ function reviewDiff(A, B, rawA, rawB) {
   const chrName = cid => { const c = arr(bS.chrs).concat(arr(aS.chrs)).find(x => x.cid === cid); return c ? c.name || cid : cid || '—'; };
   // Keys with their own sections below (or ignored) are skipped in the generic scalar loop.
   // (also used again by "Other parts" so a key is never reported twice)
-  const done = new Set([ 'chrs', 'chrslots', 'psskls', 'hubcustom', 'mstlvl', 'vip', 'modified', 'uid' ]);
+  // (team_id/favorite_team and the adapter's copies tid/jointeams get their own lines from teamReviewLines)
+  const done = new Set([ 'chrs', 'chrslots', 'psskls', 'hubcustom', 'mstlvl', 'vip', 'modified', 'uid', 'team_id', 'favorite_team', 'tid', 'jointeams' ]);
+  // account name, team, favorite team and the kidnap records a team change moved (39-account-team.js)
+  for (const l of teamReviewLines(A, B, rawA, rawB)) acc.lines.push(l);
   for (const k of new Set(Object.keys(aS).concat(Object.keys(bS)))) {
     if (done.has(k)) continue;
     const a = aS[k], b = bS[k];
@@ -15413,7 +15432,9 @@ function reviewDiff(A, B, rawA, rawB) {
     if (!((a && typeof a === 'object') || (b && typeof b === 'object'))) continue;
     if (JSON.stringify(a) !== JSON.stringify(b)) note(k);
   }
-  for (const k of [ 'all_quests', 'prison', 'playlog', 'hitchart', 'teams', 'dests' ]) if (JSON.stringify(A[k]) !== JSON.stringify(B[k])) note(k);
+  // (prison rows carry their kidnap record; a team change's record edits are listed in Account, so they are left out here)
+  const noAbduct = x => JSON.stringify(x, (k, v) => k === 'abduct' ? undefined : v);
+  for (const k of [ 'all_quests', 'prison', 'playlog', 'hitchart', 'teams', 'dests' ]) if ((k === 'prison' ? noAbduct(A[k]) !== noAbduct(B[k]) : JSON.stringify(A[k]) !== JSON.stringify(B[k]))) note(k);
   if (JSON.stringify(rawA.force_shutdown_counts || {}) !== JSON.stringify(rawB.force_shutdown_counts || {})) note('force_shutdown_counts');
   if (DATE_RULES.length) ot.lines.push('Dates fixed by the Dates tab rules');
   // carried currency edited on the Current Run tab (compares the fighter in the run before and after)
@@ -15557,8 +15578,11 @@ function saveReportText(opts) {
   const pts = arr(AP && AP.pts), ps = pts.filter(p => Number(p.platform) === 1).length, open = arr(AP && AP.partresearch).filter(r => Number(r.is_open)).length;
   L.push(`masters.db: ${n(pts.length)} parts, ${n(ps)} PS-only, ${n(open)} open blueprints${ps === 88 && open === 1337 ? ' (matches the stock PC game)' : ' (differs from the stock PC game: 88 PS-only, 1,337 open; modded?)'}`);
   head('Account');
-  if (!hide) L.push(`Name: ${u.nm || u.olid || '—'}`);
+  // the name as edited on the Account tab, else as loaded
+  const accName = (SAVE.user && SAVE.user.nm) || u.nm;
+  if (!hide) L.push(`Name: ${accName || u.olid || '—'}`);
   L.push(`Rank ${n(soul.rank)} · TDM points ${n(soul.tdm_point)}`);
+  L.push(`Team: ${teamLabel(soul.team_id)} · Favorite team: ${teamLabel(soul.favorite_team)}`);
   L.push(`Kill Coins in the Bank: ${n(soul.free_money)} (Bank level ${n(soul.safe_level)}, limit ${n(bankCapacityForLevel(soul.safe_level != null ? soul.safe_level : 1))})`);
   L.push(`SPLithium: ${n(soul.spirit)} · Bloodnium: ${n(soul.bloodnium_point)}`);
   const v = soul.vip || {}, plan = vipPlanOf(v);
@@ -15597,7 +15621,7 @@ function saveReportText(opts) {
   let names = hide ? chrs.map(c => c.name).filter(Boolean).sort((a, b) => b.length - a.length) : [];
   for (const it of items) {
     let t = reportPlain(it.text);
-    if (hide) { for (const nm of names) t = t.split(nm).join('[fighter]'); if (u.nm) t = t.split(u.nm).join('[account]'); }
+    if (hide) { for (const nm of names) t = t.split(nm).join('[fighter]'); for (const an of new Set([ u.nm, accName ].filter(Boolean))) t = t.split(an).join('[account]'); }
     L.push(`[${it.level.toUpperCase()}] ${t}`);
   }
   L.push('');
@@ -16101,7 +16125,7 @@ function uiReverts() {
   // Values are cloned when put back so the undone SAVE does not share objects with the UI.origObj snapshot, which must stay pristine for later undos.
   const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
   for (const k of new Set(Object.keys(aS).concat(Object.keys(bS)))) {
-    if ([ 'chrs', 'chrslots', 'psskls', 'hubcustom', 'mstlvl', 'vip', 'modified', 'uid', 'crntcid' ].includes(k)) continue;
+    if ([ 'chrs', 'chrslots', 'psskls', 'hubcustom', 'mstlvl', 'vip', 'modified', 'uid', 'crntcid', 'team_id', 'favorite_team', 'tid', 'jointeams' ].includes(k)) continue;
     const a = aS[k], b = bS[k];
     if ((a && typeof a === 'object') || (b && typeof b === 'object') || a === b) continue;
     if (k === 'tdm_rank') continue; // follows the points (the tdm_point undo restores the rank too)
@@ -16110,6 +16134,8 @@ function uiReverts() {
       if (k === 'tdm_point') { if (aS.tdm_rank === undefined) delete SAVE.soul.tdm_rank; else SAVE.soul.tdm_rank = aS.tdm_rank; }
     }));
   }
+  // account name, team (with its join record and kidnap records) and favorite team
+  teamReverts(map, A, back, clone);
   const va = aS.vip || {}, vb = bS.vip || {};
   const vipLabel = { vip_flag: 'Express member', vip_type: 'Express Pass kind', vip_pass_num: '30-Day passes held', oneday_vip_pass_num: '1-Day passes held', expired_time: 'VIP expires', automatic_renewal: 'VIP auto-renew' };
   for (const k of new Set(Object.keys(va).concat(Object.keys(vb)))) if (!same(va[k], vb[k])) map.set(`${vipLabel[k] || 'VIP ' + k}: ${reviewVal(k, va[k])} → ${reviewVal(k, vb[k])}`, back(() => { SAVE.soul.vip = SAVE.soul.vip || {}; if (va[k] === undefined) delete SAVE.soul.vip[k]; else SAVE.soul.vip[k] = clone(va[k]); }));
@@ -17538,6 +17564,256 @@ function wireRestroom() {
     renderAll();
     toast(`${r.name || 'Prisoner'} released.${r.gained ? ` +${r.gained.toLocaleString()} SPLithium.` : ''}${r.lost ? ` ${r.lost.toLocaleString()} SPLithium did not fit in the tank.` : ''}`);
   }));
+}
+// ==== Account tab: account name, team and favorite team ====
+//
+// Confirmed in game (2026-11-14): the game shows and keeps the account name, team and favorite team the save holds, and a
+// TDM attack works after a team change.
+//
+// Where the save keeps them:
+// - Account name: user.nm. Copies: the player's own zombies (zombie.zmbs[*][].name where zuid = the account uid) and, on
+//   PlayStation saves, user.olid (the PSN online id, equal to nm). The download renames those copies (04-save-writeback.js).
+// - Team: soul.team_id (a string, "85") and the top-level teammember {tid (number), created (join time), modified}. The two
+//   always agree in game-written saves. A save with no team has team_id '' and teammember {tid 0, created 0, modified 0}.
+// - Favorite team: soul.favorite_team (a team id string, or '' for none). The game never has it equal to the player's team.
+// - Kidnap records (root.abduct[], v = victim, c = captor): the player's own kidnapped fighters (vuid = the account, state
+//   CONCILIATE) hold the player's team in vtid and the kidnapper's team in ctid. Restroom prisoners (cuid = the account)
+//   hold the prisoner's team in vtid; ctid is always -1 (the game never stores the player's team on them).
+//
+// Changing team (teamChange):
+// 1. team_id and teammember are set; teammember gets created = modified = now (back to the loaded record when the team
+//    is changed back to the loaded one).
+// 2. The player's open kidnappings follow the new team (vtid); one held by the new team is moved to another team (ctid).
+// 3. A Restroom prisoner from the new team is moved to another team (vtid).
+// 4. A favorite team equal to the new team becomes the old team.
+// Kidnap record edits live in SAVE.abductTeam {abid: {vtid?, ctid?}} (relative to the loaded save, rebuilt from scratch on
+// every change) and are applied by the download; the loaded records are never edited in place.
+
+// Account names: 1-16 characters (the PSN id limit; the game's screens are sized for it), letters, numbers, space, - _ .
+const ACCOUNT_NAME_MAX = 16;
+const ACCOUNT_NAME_RE = /^[A-Za-z0-9 _.\-]+$/;
+// Kidnap states that are over; any other state (CONCILIATE) is a fighter still held.
+const ABDUCT_CLOSED = new Set([ 'RESOLVE', 'TIMEOVER', 'DISPOSED', 'PAYRANSOM' ]);
+
+const acctUid = () => String(RAW_SAV_MAIN_UID || (RAW_SAV_ROOT && RAW_SAV_ROOT.user && RAW_SAV_ROOT.user.uid) || '');
+const acctClone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+
+// teamLabel(tid): "Costa Rica" from masters.db (master_team; a text key is resolved), else "Team 58"; '—' for no team.
+function teamLabel(tid) {
+  if (tid === undefined || tid === null || tid === '' || Number(tid) <= 0) return '—';
+  const n = teamName(tid);
+  return (n && (resolveName(n) || n)) || `Team ${tid}`;
+}
+
+// teamChoices(): every team a player can be in, sorted by name: the teams in the save's world list (root.team) that
+// masters.db also knows; without masters.db (or when it lists none of them) the save's list alone. [{tid: '58', name}]
+function teamChoices() {
+  const world = arr(SAVE && SAVE.teams).map(t => String(t && (t.tid != null ? t.tid : t.team && t.team.tid))).filter(t => Number(t) > 0);
+  const known = new Set(arr(AP && AP.teams).map(t => String(t.tid)));
+  let ids = [ ...new Set(world) ];
+  if (known.size && ids.some(t => known.has(t))) ids = ids.filter(t => known.has(t));
+  if (!ids.length) ids = [ ...known ].filter(t => Number(t) > 0);
+  return ids.map(tid => ({ tid, name: teamLabel(tid) })).sort((a, b) => a.name.localeCompare(b.name) || Number(a.tid) - Number(b.tid));
+}
+
+// teamOtherThan(avoid[]): a random team id (string) from teamChoices() that is not in avoid; '' if there is none.
+function teamOtherThan(avoid) {
+  const no = new Set(avoid.map(String));
+  const pool = teamChoices().filter(t => !no.has(t.tid));
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)].tid : '';
+}
+
+// cleanAccountName(v) -> { name } or { error } (trimmed; 1-16 of letters, numbers, space, - _ .).
+function cleanAccountName(v) {
+  const s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+  if (!s) return { error: 'The account name can\'t be empty.' };
+  if (s.length > ACCOUNT_NAME_MAX) return { error: `The account name can be at most ${ACCOUNT_NAME_MAX} characters.` };
+  if (!ACCOUNT_NAME_RE.test(s)) return { error: 'Use letters, numbers, spaces and - _ . only.' };
+  return { name: s };
+}
+
+const ACCT_SELECT_STYLE = 'width:100%; background:var(--bg); border:1px solid var(--panel-border); color:var(--text); padding:7px 8px; font-family:var(--mono);';
+
+// accountNameFieldHtml(): the Account Name box (Account Details).
+function accountNameFieldHtml() {
+  const nm = SAVE.user.nm != null ? String(SAVE.user.nm) : '';
+  const ps = savePlatform(RAW_SAV_ROOT) === 'PS';
+  return `<div class="field"><label>Account Name</label><input type="text" id="acc-name" maxlength="${ACCOUNT_NAME_MAX}" spellcheck="false" autocomplete="off" value="${escapeHtml(nm)}"><div class="capNote" style="margin:4px 0 0;">Up to ${ACCOUNT_NAME_MAX} letters, numbers, spaces, - _ . Your own zombies${ps ? ' and your PSN online id in the save' : ''} take the new name too.</div></div>`;
+}
+
+// accountTeamFieldsHtml(): the Team and Favorite team dropdowns (Account Details).
+function accountTeamFieldsHtml() {
+  const soul = SAVE.soul, cur = String(soul.team_id || ''), fav = String(soul.favorite_team || '');
+  const list = teamChoices();
+  const opt = (t, sel) => `<option value="${escapeHtml(t.tid)}"${sel ? ' selected' : ''}>${escapeHtml(t.name)}</option>`;
+  // a team the list doesn't have (unknown id) is still shown, so the dropdown never claims a different team
+  const withCur = (ids, v) => v && Number(v) > 0 && !ids.some(t => t.tid === v) ? ids.concat([ { tid: v, name: teamLabel(v) } ]) : ids;
+  const teamOpts = (cur && Number(cur) > 0 ? '' : '<option value="" selected>No team</option>') + withCur(list, cur).map(t => opt(t, t.tid === cur)).join('');
+  const favOpts = `<option value=""${fav ? '' : ' selected'}>None</option>` + withCur(list.filter(t => t.tid !== cur), fav).map(t => opt(t, t.tid === fav)).join('');
+  const tm = SAVE.teammember || {};
+  const since = Number(tm.created) > 0 && String(tm.tid) === cur ? `Member since ${dtFmt(Number(tm.created))}` : '';
+  const off = !list.length ? ' disabled title="Load masters.db (or a save with a team list) to pick a team"' : '';
+  return `<div class="field"><label>Team</label><select id="acc-team" style="${ACCT_SELECT_STYLE}"${off}>${teamOpts}</select>${since ? `<div class="capNote" style="margin:4px 0 0;">${escapeHtml(since)}</div>` : ''}</div>
+        <div class="field"><label>Favorite Team</label><select id="acc-fav-team" style="${ACCT_SELECT_STYLE}"${off}>${favOpts}</select></div>`;
+}
+
+// wireAccountTeam(): listeners for the name box and the two team dropdowns.
+function wireAccountTeam() {
+  const nm = document.getElementById('acc-name');
+  if (nm) nm.addEventListener('change', () => {
+    const r = cleanAccountName(nm.value);
+    if (r.error) { nm.value = SAVE.user.nm != null ? String(SAVE.user.nm) : ''; toast(r.error + ' Name unchanged.', true); return; }
+    nm.value = r.name;
+    if (r.name === SAVE.user.nm) return;
+    SAVE.user.nm = r.name;
+    toast(`Account name set to ${r.name}`);
+  });
+  const tm = document.getElementById('acc-team');
+  if (tm) tm.addEventListener('change', () => {
+    const msg = teamChange(tm.value);
+    renderAll();
+    if (msg) toast(msg);
+  });
+  const fv = document.getElementById('acc-fav-team');
+  if (fv) fv.addEventListener('change', () => {
+    const v = String(fv.value || '');
+    if (v && v === String(SAVE.soul.team_id || '')) { toast('Your favorite can\'t be your own team.', true); renderAll(); return; }
+    SAVE.soul.favorite_team = v;
+    toast(v ? `Favorite team set to ${teamLabel(v)}` : 'Favorite team cleared');
+  });
+}
+
+// teamAbductPlan(newTid, oldTid): the kidnap record edits a move to newTid needs, worked out from the loaded records:
+// {abid: {vtid?, ctid?}} plus readable notes. Prisoners are the ones still in the Restroom (SAVE.prison).
+function teamAbductPlan(newTid, oldTid) {
+  const uid = acctUid(), nw = String(newTid), edits = {}, notes = [];
+  const prisonAbids = new Set(arr(SAVE.prison).map(p => p && p.abid).filter(Boolean));
+  const keep = (SAVE.abductTeam || {});
+  for (const a of arr(RAW_SAV_ROOT && RAW_SAV_ROOT.abduct)) {
+    if (!a || !a.abid) continue;
+    const e = {};
+    if (String(a.vuid) === uid && String(a.cuid) !== uid && !ABDUCT_CLOSED.has(a.state)) {
+      // the player's fighter, still held: its record carries the player's team
+      if (Number(a.vtid) > 0 && String(a.vtid) !== nw) e.vtid = Number(nw);
+      if (String(a.ctid) === nw) {
+        // reuse the team picked before for this record, so changing team twice doesn't re-roll it
+        const prev = keep[a.abid] && keep[a.abid].ctid;
+        const to = prev != null && String(prev) !== nw ? String(prev) : teamOtherThan([ nw ]);
+        if (to) { e.ctid = Number(to); notes.push(`${a.charaname || 'Your fighter'} is now held by ${teamLabel(to)}`); }
+      }
+    } else if (prisonAbids.has(a.abid) && String(a.cuid) === uid && String(a.vtid) === nw) {
+      // a Restroom prisoner from the team being joined
+      const prev = keep[a.abid] && keep[a.abid].vtid;
+      const to = prev != null && String(prev) !== nw ? String(prev) : teamOtherThan([ nw, oldTid ]);
+      if (to) { e.vtid = Number(to); notes.push(`prisoner ${a.charaname || '?'} moved to ${teamLabel(to)}`); }
+    }
+    if (Object.keys(e).length) edits[a.abid] = e;
+  }
+  return { edits, notes };
+}
+
+// teamChange(tid): put the player in team tid with the rules above. Returns a message for a toast ('' when nothing changed).
+function teamChange(tid) {
+  const soul = SAVE.soul, old = String(soul.team_id || ''), nw = String(tid || '');
+  if (!nw || nw === old) return '';
+  const loaded = String((RAW_SAV_ROOT && RAW_SAV_ROOT.soul && RAW_SAV_ROOT.soul.team_id) || '');
+  soul.team_id = nw;
+  // editor-side copies made by the load adapter (dropped again on download)
+  if ('tid' in soul) soul.tid = nw;
+  if (Array.isArray(soul.jointeams) && soul.jointeams[0]) soul.jointeams[0] = Object.assign({}, soul.jointeams[0], { tid: nw });
+  const rawTm = RAW_SAV_ROOT && RAW_SAV_ROOT.teammember;
+  if (nw === loaded && rawTm && typeof rawTm === 'object') SAVE.teammember = acctClone(rawTm);
+  else { const now = Math.floor(Date.now() / 1e3); SAVE.teammember = Object.assign({}, SAVE.teammember || {}, { tid: Number(nw), created: now, modified: now }); }
+  const plan = teamAbductPlan(nw, old);
+  SAVE.abductTeam = plan.edits;
+  const notes = plan.notes.slice();
+  if (String(soul.favorite_team || '') === nw) { soul.favorite_team = old && Number(old) > 0 ? old : ''; notes.push(`favorite team is now ${teamLabel(soul.favorite_team)}`); }
+  return `Team set to ${teamLabel(nw)}${notes.length ? ': ' + notes.join('; ') : ''}`;
+}
+
+// ---- review list (Changes drawer and the review before download) ----
+// teamReviewLines(A, B, rawA, rawB) -> lines for the Account section: name, team, favorite team, and kidnap records the
+// team change moved. A/B are editor-shaped (adapter) saves, rawA/rawB the game-shaped roots. The first three line texts
+// are also built by uiReverts() to attach Undo buttons, so keep them in step with acctReviewLine().
+function acctReviewLine(kind, a, b) {
+  if (kind === 'name') return `Account name: ${a || '—'} → ${b || '—'}`;
+  if (kind === 'team') return `Team: ${teamLabel(a)} → ${teamLabel(b)}`;
+  return `Favorite team: ${teamLabel(a)} → ${teamLabel(b)}`;
+}
+function teamReviewLines(A, B, rawA, rawB) {
+  const out = [], aS = A.soul || {}, bS = B.soul || {};
+  const na = (rawA.user || {}).nm, nb = (rawB.user || {}).nm;
+  if ((na || '') !== (nb || '')) out.push(acctReviewLine('name', na, nb));
+  if (String(aS.team_id || '') !== String(bS.team_id || '')) out.push(acctReviewLine('team', aS.team_id, bS.team_id));
+  if (String(aS.favorite_team || '') !== String(bS.favorite_team || '')) out.push(acctReviewLine('fav', aS.favorite_team, bS.favorite_team));
+  const uid = String((rawB.user || {}).uid || '');
+  const byA = new Map(arr(rawA.abduct).map(x => [ x && x.abid, x ]));
+  for (const b of arr(rawB.abduct)) {
+    const a = byA.get(b && b.abid);
+    if (!a) continue;
+    if (String(a.ctid) !== String(b.ctid)) out.push(`Kidnapped fighter ${b.charaname || '?'}: held by ${teamLabel(a.ctid)} → ${teamLabel(b.ctid)}`);
+    if (String(a.vtid) !== String(b.vtid) && String(b.cuid) === uid) out.push(`Prisoner ${b.charaname || '?'}: team ${teamLabel(a.vtid)} → ${teamLabel(b.vtid)}`);
+  }
+  return out;
+}
+
+// teamReverts(map, A, back, clone): Undo buttons for the name, team and favorite lines (A = UI.origObj).
+// Undoing the team puts back the loaded team, join record, kidnap records and favorite team together.
+function teamReverts(map, A, back, clone) {
+  const aS = A.soul || {}, bS = SAVE.soul || {};
+  const na = (A.user || {}).nm, nb = (SAVE.user || {}).nm;
+  if ((na || '') !== (nb || '')) map.set(acctReviewLine('name', na, nb), back(() => { if (na === undefined) delete SAVE.user.nm; else SAVE.user.nm = na; }));
+  if (String(aS.team_id || '') !== String(bS.team_id || '')) map.set(acctReviewLine('team', aS.team_id, bS.team_id), back(() => {
+    SAVE.soul.team_id = aS.team_id;
+    if ('tid' in aS) SAVE.soul.tid = aS.tid;
+    if ('jointeams' in aS) SAVE.soul.jointeams = clone(aS.jointeams);
+    SAVE.soul.favorite_team = aS.favorite_team;
+    SAVE.teammember = clone(A.teammember);
+    SAVE.abductTeam = clone(A.abductTeam || {});
+  }));
+  if (String(aS.favorite_team || '') !== String(bS.favorite_team || '')) map.set(acctReviewLine('fav', aS.favorite_team, bS.favorite_team), back(() => { SAVE.soul.favorite_team = aS.favorite_team; }));
+}
+
+// ---- Save check ----
+// teamCheckItems(add): team record out of step (warning), team unknown to masters.db (note), favorite = own team (warning),
+// kidnapper or prisoner from the own team (warning).
+function teamCheckItems(add) {
+  if (!SAVE || !RAW_SAV_ROOT) return;
+  const soul = SAVE.soul || {}, cur = String(soul.team_id || ''), tm = SAVE.teammember;
+  if (cur && Number(cur) > 0 && tm && typeof tm === 'object' && String(tm.tid) !== cur) {
+    add('warning', `Your team record says ${escapeHtml(teamLabel(tm.tid))} but your team is ${escapeHtml(teamLabel(cur))}. The game keeps both the same.`, 'account',
+      { label: 'Make the team record match', run: () => { SAVE.teammember = Object.assign({}, SAVE.teammember, { tid: Number(cur) }); return `Team record set to ${teamLabel(cur)}.`; } });
+  }
+  if (cur && Number(cur) > 0 && arr(AP && AP.teams).length && !arr(AP.teams).some(t => String(t.tid) === cur)) {
+    add('note', `Your team (id ${escapeHtml(cur)}) isn't in this masters.db, so its name can't be shown.`, 'account');
+  }
+  const fav = String(soul.favorite_team || '');
+  if (fav && fav === cur) {
+    add('warning', `Your favorite team is your own team (${escapeHtml(teamLabel(cur))}). The game never has that.`, 'account',
+      { label: 'Clear the favorite team', run: () => { SAVE.soul.favorite_team = ''; return 'Favorite team cleared.'; } });
+  }
+  if (cur && Number(cur) > 0) {
+    // kidnap records as they will be downloaded (loaded record + the editor's team edits)
+    const uid = acctUid(), ed = SAVE.abductTeam || {};
+    const prisonAbids = new Set(arr(SAVE.prison).map(p => p && p.abid).filter(Boolean));
+    const bad = [];
+    for (const a0 of arr(RAW_SAV_ROOT.abduct)) {
+      if (!a0 || !a0.abid) continue;
+      const a = Object.assign({}, a0, ed[a0.abid] || {});
+      if (String(a.vuid) === uid && String(a.cuid) !== uid && !ABDUCT_CLOSED.has(a.state) && String(a.ctid) === cur) bad.push({ a, key: 'ctid' });
+      else if (prisonAbids.has(a.abid) && String(a.cuid) === uid && String(a.vtid) === cur) bad.push({ a, key: 'vtid' });
+    }
+    if (bad.length) {
+      add('warning', `${bad.length} kidnap record${bad.length === 1 ? '' : 's'} put${bad.length === 1 ? 's' : ''} your own team on the other side (${bad.slice(0, 3).map(b => escapeHtml(b.a.charaname || '?')).join(', ')}): a fighter of yours held by your own team, or a Restroom prisoner from your own team.`, 'account',
+        { label: 'Move them to another team', run: () => {
+          const next = Object.assign({}, SAVE.abductTeam || {});
+          let n = 0;
+          for (const b of bad) { const to = teamOtherThan([ cur ]); if (!to) continue; next[b.a.abid] = Object.assign({}, next[b.a.abid] || {}, { [b.key]: Number(to) }); n++; }
+          SAVE.abductTeam = next;
+          return `${n} kidnap record${n === 1 ? '' : 's'} moved to another team.`;
+        } });
+    }
+  }
 }
 // ==== Startup / bootstrap ====
 // This file loads last so every function and element it wires up already exists.
