@@ -290,6 +290,19 @@
   .stewBar span { display: block; height: 100%; background: var(--accent); }
   .stewHlBar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 14px 0 4px; font-size: 11.5px; }
   .stewHlBar .lbl { color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; font-size: 10.5px; margin-right: 2px; }
+  .decalBar input, .decalBar select, .decalBar button { box-sizing: border-box; height: 34px; }
+  .decalSummary { margin: 0 0 10px; padding: 8px 10px; background: var(--bg); border: 1px solid var(--panel-border); border-left: 3px solid var(--accent); font-size: 12.5px; color: var(--text); }
+  .decalSummary .note { color: var(--text-faint); font-size: 11.5px; }
+  .decalSeg { display: inline-flex; }
+  .decalSeg button { height: 34px; padding: 0 12px; background: var(--bg); color: var(--text-dim); border: 1px solid var(--panel-border); margin-left: -1px; font-family: var(--mono); font-size: 12px; cursor: pointer; }
+  .decalSeg button:first-child { margin-left: 0; }
+  .decalSeg button:hover { color: var(--text); }
+  .decalSeg button.on { background: var(--accent); border-color: var(--accent); color: #fff; position: relative; }
+  .decalRar { align-items: center; }
+  #decal-list .decal-cnt { box-sizing: border-box; height: 30px; background: var(--bg); color: var(--text); border: 1px solid var(--panel-border); padding: 4px 6px; font-family: var(--mono); }
+  #decal-list .listRow .name { min-width: 0; }
+  #decal-list .bookNo { display: inline-block; min-width: 34px; margin-right: 8px; color: var(--text-faint); font-size: 11px; }
+  .decalRar > span:nth-child(2) { display: inline-flex; flex-wrap: wrap; gap: 6px; }
   .stewHlChip { padding: 4px 10px; border: 1px solid var(--panel-border); background: var(--bg); color: var(--text-dim); font-family: var(--mono); font-size: 11.5px; cursor: pointer; border-left: 3px solid var(--rc); }
   .stewHlChip span { color: var(--text-faint); }
   .stewHlChip:hover { color: var(--text); }
@@ -409,6 +422,8 @@
     .moreMenu .moreLbl { display: inline; }
     #statusbar .sbfile, #statusbar .sbsep { display: none; }
     header { position: static; }
+    #decal-list .listRow .id { display: none; }
+    .decalBar select, .decalBar #decal-filter { flex: 1 1 140px; max-width: none; }
     .bankRow { grid-template-columns: 1fr 1fr; }
     .bankRow .bankLabel { grid-column: 1 / -1; margin-top: 0; }
     .bankRow .bankCap, .bankRow > div:last-child { margin-top: 0; }

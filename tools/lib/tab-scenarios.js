@@ -37,6 +37,26 @@ const SCENARIOS = [
     probe: () => { const m = {}; for (const s of arr(SAVE.soul.psskls)) if (s && s.id) m[s.id] = Number(s.cnt) || 0; return m; }
   },
   {
+    name: 'Decals: give the missing rare decals (Missing view, r4 and up)',
+    tab: 'decals',
+    applies: () => !!SAVE && !!document.getElementById('decal-rar-top'),
+    apply: async () => {
+      window.confirm = () => true; // Apply asks when it would change 20 or more decals
+      document.querySelector('[data-decal-status="missing"]').click();
+      document.getElementById('decal-rar-top').click();
+      const rows = [ ...document.querySelectorAll('#decal-list .id') ].map(e => e.textContent.trim());
+      if (!rows.length) return { skip: 'no missing r4/r5 decals in this list' };
+      for (const id of rows) { const r = SKL_INDEX[id]; if (!r || Number(r.rarity) < 4) throw new Error('the r4 and up filter listed ' + id + ' (r' + (r && r.rarity) + ')'); }
+      document.getElementById('decal-apply-val').value = '3';
+      document.getElementById('decal-apply-all').click();
+      await __T.sleep(10);
+      const left = document.querySelectorAll('#decal-list .id').length;
+      if (left) throw new Error(left + ' of the missing decals were still listed after Apply');
+      return { label: rows.length + ' decal' + (rows.length === 1 ? '' : 's') + ' set to 3' };
+    },
+    probe: () => { const m = {}; for (const s of arr(SAVE.soul.psskls)) if (s && s.id) m[s.id] = Number(s.cnt) || 0; return m; }
+  },
+  {
     name: 'Storage: deposit a weapon',
     tab: 'storage',
     applies: () => !!(SAVE && SAVE.cl),

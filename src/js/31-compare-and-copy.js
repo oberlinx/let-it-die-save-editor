@@ -370,6 +370,7 @@ function applyPlatformDefaults() {
   const ps = isPsSave();
   RESEARCH_FORM.includePs = DECAL_FORM.includePs = RB_FORM.includePs = HUB_FORM.includePs = ps;
   STAMP_ELIGIBLE_SET = null;
+  resetDecalForm();
 }
 // Label suffix for PS-only options.
 const psLabelNote = () => isPsSave() ? '(PlayStation save)' : '(modded PC games)';

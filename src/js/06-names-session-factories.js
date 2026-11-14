@@ -110,6 +110,7 @@ function tryBuildIndices() {
     const rec = Object.assign({}, s);
     rec.name = resolveName(s.name) || s.id;
     rec.id = s.id;
+    rec.skctg = s.category; // the decal's own category (Quest support, ...); rec.category below is the search group
     rec.category = 'skl';
     SKL_INDEX[s.id] = rec;
     NAME_INDEX.push({
