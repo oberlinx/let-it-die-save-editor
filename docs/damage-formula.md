@@ -102,8 +102,8 @@ Then, in order:
 2. × `mAvoidDmgReductionRate` while dodging, during the evade window.
 3. × down-damage rate if the target is knocked down or getting up
    (fighters: the lower of the decal value and `DOWN_DAMAGE_DECREASE_RATE`).
-4. × headshot rate (`master_atk_scale` row `ANI_CH_ATK_Shot_HeadShot`, scale / 100) on a head hit
-   with a headshot-capable attack. Decals can cancel or reduce this.
+4. × headshot rate R on a hit to `HeadJT` / `neckJT` (`AdjustAttackPowerParts`). See **Headshot**, below:
+   only projectiles get a bonus, and how much depends on the weapon.
 5. Target's `DamageRevision` (fighters): + human / non-human decal bonus, × fire reduction
    decal, × Fire Rod reduction decal, × Morning Star shot reduction.
 6. Attacker's `CauserDamageRevision` (fighters), all added on top of the current damage:
@@ -434,9 +434,18 @@ The `TargetHpHigh…`, `DifferGender…` and `ComboFirst/Second…` bonuses exis
 
 ### Headshot, skill moves, damage taken
 
-- **Headshot rate R** (Step 2 item 4):
-  - × `HeadShotDamageUpRate`: `HEADSHOTUP` `+P0` (70), `WHITEFEATHER` `+P1`, Sniper set.
+- **Headshot rate R** (Step 2 item 4), fixed when the projectile is fired (`InitializeActivate` →
+  `BrgPawn_CustomCharaPlayer.GetHeadShotRate`):
+  - R = (`ANI_CH_ATK_Shot_HeadShot` scale / 100 = 4.0) × weapon `master_part.hsscl` / 100 × `HeadShotDamageUpRate`.
+  - `HeadShotDamageUpRate`: `HEADSHOTUP` `+P0` (70), `WHITEFEATHER` `+P1`, Sniper set.
+  - hsscl by weapon: Archery 700 (R = 28), M2G-87 100, Sniper Rifle 65, Assault Rifle 40, Revolver 35,
+    Rocket Launcher 30. Every other weapon is 0.
+  - If R < 1 it becomes 1, so a 0-rated weapon's shot to the head is ×1.
+  - Melee hits (not a projectile) get R = 1. The shooter must be able to headshot (`IsCanAttackHeadShot`):
+    a player in a shot state with the aiming camera, or a drop kick, the Sniper Rifle rage move or an Archery attack.
   - An enemy fighter wearing `GUARD_HEADSHOT` (80) / `_EX` (100) turns R into `R − (R − 1) × P0`.
+  - No bonus while the target's animation disables headshots, on keep-damage hits, or on a fighter with
+    `bHeadShotDisable`.
 - **Skill moves:** × `SkillMoveAtkUpRate` (`RAGE_SPDUP_ATKUP_K7` `+P1`: 20, 30). Sword, Ice Hockey, Bike, Beam
   Machete and Shotgun sets add skill-move boosts for their weapon.
 - **Damage taken (defender's `DamageRevision`):**

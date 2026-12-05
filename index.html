@@ -22230,7 +22230,7 @@ function dmgBuild(spec, cond, opts) {
     const mul = dmgF(1 + mAtk / 100);
     const total = Math.trunc(dmgF(st.attack * mul)) + Math.trunc(dmgF(resAdd * mul));
     const fac = DMG_FACTIONS[st.rec.drcat] || null;
-    arms[hand] = { empty: false, part: p, rec: st.rec, num: n, ptarm, enumType: DMG_WEAPON_ENUM[n] || 0, doubleGrip: pr.grip === 'GRIP_DOUBLE', gun: DMG_GUN_TYPES.has(n), faction: fac, base: st.attack, research: resAdd, masteryAtk: mAtk, masteryRage: masteryRate(ptarm, 'MASTER_LVL_RWDTP_RAGEMOVE'), attack: total, split, sklmv: st.rec.sklmv || pr.sklmv || '', maxDur: st.maxDur, durRate: st.durRate, grdscl: Number(st.rec.grdscl) || 100, grgscl: Number(st.rec.grgscl) || 100 };
+    arms[hand] = { empty: false, part: p, rec: st.rec, num: n, ptarm, enumType: DMG_WEAPON_ENUM[n] || 0, doubleGrip: pr.grip === 'GRIP_DOUBLE', gun: DMG_GUN_TYPES.has(n), faction: fac, base: st.attack, research: resAdd, masteryAtk: mAtk, masteryRage: masteryRate(ptarm, 'MASTER_LVL_RWDTP_RAGEMOVE'), attack: total, split, sklmv: st.rec.sklmv || pr.sklmv || '', maxDur: st.maxDur, durRate: st.durRate, grdscl: Number(st.rec.grdscl) || 100, hsscl: Number(st.rec.hsscl) || 0, grgscl: Number(st.rec.grgscl) || 100 };
     equip[hand === 'L' ? 'ArmLAttackAttrParamArray' : 'ArmRAttackAttrParamArray'] = split;
     if (fac) equip[hand === 'L' ? 'CategoryArmLAtk' : 'CategoryArmRAtk'][fac] = total;
   }
@@ -22437,6 +22437,7 @@ function dmgMoveLabel(id) {
   if (generic[id]) return generic[id];
   if (/BackDrop_0(\d)/.test(id)) return 'Throw ' + RegExp.$1;
   let s = id.replace(/^ANI_(CH|WP)_ATK_WP\d+_/, '').replace(/^ANI_CH_ATK_/, '');
+  s = s.replace(/^Fire_MultiHiot$/, 'Shot (multi-hit)').replace(/^Fire_0?(\d)_P$/, 'Shot $1, projectile').replace(/^Fire_0?(\d)_E$/, 'Shot $1, explosion').replace(/^Fire_0?(\d)$/, 'Shot $1').replace(/^Fire$/, 'Shot').replace(/^Attack$/, 'Melee bash');
   s = s.replace(/Combo_0?(\d+)/, 'Combo $1').replace(/Special_Out_C0?(\d)/, 'Rage $1').replace(/Special_Atk0?(\d)/, 'Rage $1').replace(/Special_C0?(\d)/, 'Rage $1').replace(/Special_0?(\d)/, 'Rage $1').replace(/Special_Out_02/, 'Rage (finish)').replace(/Special_Out/, 'Rage').replace(/Special2/, 'Rage 2').replace(/Special01/, 'Rage').replace(/Special/, 'Rage').replace(/Attack_0?(\d)/, 'Attack $1');
   s = s.replace(/_B_L$|_L_B$/, ', heavy, left').replace(/_B_R$|_R_B$/, ', heavy, right').replace(/_B$/, ', heavy').replace(/_B_0(\d)$/, ', heavy $1').replace(/_L$/, ', left').replace(/_R$/, ', right').replace(/_Loop$/, ' (loop)').replace(/_Out$/, ' (end)').replace(/_out$/, ' (end)').replace(/_Strike$/, ' (strike)').replace(/_/g, ' ');
   return s.trim();
@@ -22447,7 +22448,11 @@ function dmgMovesFor(num) {
   const nn = String(Math.max(0, num)).padStart(2, '0');
   const re = new RegExp(`^ANI_(CH|WP)_ATK_WP${nn}_`);
   for (const id of Object.keys(all)) if (re.test(id)) out.push({ id, label: dmgMoveLabel(id), rage: /Special/.test(id), m: all[id] });
-  out.push({ id: '', label: 'Shot / plain hit (no move data: ×1.0)', rage: false, m: null });
+  // master_atk_scale rows with no animation data (gun shots and some rage moves); _FF_ rows are the Horsemen's own.
+  for (const id of Object.keys(dmgIdx().scale)) if (re.test(id) && !all[id] && !/_FF_/.test(id)) out.push({ id, label: dmgMoveLabel(id), rage: /Special/.test(id), m: null });
+  // a gun's shot first: it's what the weapon is mostly used for
+  if (DMG_GUN_TYPES.has(num)) out.sort((x, y) => (/_Fire/.test(y.id) ? 1 : 0) - (/_Fire/.test(x.id) ? 1 : 0));
+  out.push({ id: '', label: 'Other hit (no move data: ×1.0, STR/DEX 50/50)', rage: false, m: null });
   for (const id of ['ANI_CH_ATK_Back_01', 'ANI_CH_ATK_Back_02', 'ANI_CH_ATK_Counter', 'ANI_CH_ATK_JUMPATTACK', 'ANI_CH_ATK_DROPKICK', 'ANI_CH_ATK_STOMP', 'ANI_CH_ATK_STOMP_02', 'ANI_CH_ATK_WRESTLINGTHROW', 'ANI_CH_ATK_BackDrop_01', 'ANI_CH_ATK_BackDrop_02']) if (all[id]) out.push({ id, label: dmgMoveLabel(id), rage: false, generic: true, m: all[id] });
   return out;
 }
@@ -22515,6 +22520,25 @@ function dmgFloorScale(flrid, kind) {
   if (!f) return { atk: 1, def: 1 };
   const a = kind === 'player' ? f.peatkup : f.zmbatkup, d = kind === 'player' ? f.pedefup : f.zmbdefup;
   return { atk: Math.max(0, (100 + (Number(a) || 0)) / 100), def: Math.max(0, (100 + (Number(d) || 0)) / 100) };
+}
+
+// ---- headshot (BrgPawn_Base.AdjustAttackPowerParts) ----
+// Only a projectile can headshot: its rate is fixed when fired as base (atk_scale ANI_CH_ATK_Shot_HeadShot, 400 = ×4)
+// × the weapon's hsscl / 100 × HeadShotDamageUpRate, raised to 1 if lower, then cut by the target's headshot guard.
+// A melee hit on the head gets ×1. Weapons with hsscl 0 (most of them) gain nothing from a headshot.
+function dmgHeadshot(att, arm, move, tgt) {
+  const a = att.arms[arm] || att.arms.R;
+  const ranged = !a.empty && (a.gun || a.num === 56);
+  const shot = ranged && !!(move && /_Fire|_Special/.test(move.id || ''));
+  if (!shot) return { rate: 1, why: ranged ? 'not a shot: no bonus' : 'melee: no bonus' };
+  if (!a.hsscl) return { rate: 1, why: 'this weapon has no headshot bonus' };
+  const hs = dmgIdx().scale.ANI_CH_ATK_Shot_HeadShot;
+  const base = dmgF((hs ? Number(hs.scale) : 400) / 100);
+  const up = att.S.HeadShotDamageUpRate;
+  let R = dmgF(dmgF(dmgF(a.hsscl * 0.01) * up) * base);
+  if (R < 1) R = 1;
+  for (const g of tgt.guardHeadshot || []) if (tgt.enemy) R = dmgF(R - dmgF((R - 1) * g));
+  return { rate: R, base, weapon: a.hsscl, up };
 }
 
 // ---- one hit ----
@@ -22598,12 +22622,8 @@ function dmgHit(att, tgt, move, opt) {
   if (opt.dodging) { d = dmgF(d * dmgF(dmgConst('EVADE_DAMAGE_RATE', 800) / 1000)); steps.push({ k: 'dodge', label: 'Target dodging', x: 0.8 }); }
   if (opt.down) { d = dmgF(d * dmgF(tgt.downRate)); steps.push({ k: 'down', label: 'Target knocked down', x: tgt.downRate }); }
   if (opt.head) {
-    const hs = dmgIdx().scale.ANI_CH_ATK_Shot_HeadShot;
-    let R = dmgF((hs ? Number(hs.scale) : 400) / 100);
-    R = dmgF(R * S.HeadShotDamageUpRate);
-    if (R < 1) R = 1;
-    for (const g of tgt.guardHeadshot || []) if (tgt.enemy) R = dmgF(R - dmgF((R - 1) * g));
-    d = dmgF(d * R); steps.push({ k: 'head', label: 'Headshot', x: R });
+    const h = dmgHeadshot(att, opt.arm, move, tgt);
+    d = dmgF(d * h.rate); steps.push({ k: 'head', label: 'Headshot' + (h.why ? ` (${h.why})` : ` (base ×${h.base} × weapon ${h.weapon}%${h.up !== 1 ? ` × decals ×${h.up.toFixed(2)}` : ''})`), x: h.rate });
   }
   if (tgt.phoenix && tgt.enemy && a.split[4] > 0) { const r = dmgF(1 - dmgF(tgt.phoenix.vals[2] * DMG_P01)); d = dmgF(d * r); steps.push({ k: 'phoenix', label: 'Target Phoenix decal (fire)', x: r }); }
   // CauserDamageRevision: all computed from the same damage and added
@@ -22836,7 +22856,7 @@ function renderDamage() {
       <div class="dmgCard">${dmgAttackerHtml(att, res)}</div>
       <div class="dmgCard">${dmgTargetHtml(tgt)}</div>
     </div>
-    <div class="dmgCard" style="margin-top:12px;">${dmgSituationHtml(att, tgt)}</div>
+    <div class="dmgCard" style="margin-top:12px;">${dmgSituationHtml(att, tgt, res)}</div>
     <div class="dmgCard dmgResult" style="margin-top:12px;">${dmgResultHtml(att, tgt, res)}</div>`;
   window.scrollTo(0, scroll);
   const input = document.getElementById('dmg-decal-search');
@@ -22947,12 +22967,12 @@ function dmgTargetHtml(tgt) {
     ${decals}`;
 }
 
-function dmgSituationHtml(att, tgt) {
+function dmgSituationHtml(att, tgt, res) {
   const o = DMG.opt;
   const ck = (k, l, t) => `<label class="dmgCheck" ${t ? `title="${escapeHtml(t)}"` : ''}><input type="checkbox" data-dmg-check="opt:${k}" ${o[k] ? 'checked' : ''}> ${escapeHtml(l)}</label>`;
   return `<div class="eyebrow" style="margin-bottom:6px;">Situation</div>
     <div class="dmgChecks">
-      ${ck('back', 'Hit from behind (×1.2)')}${ck('head', 'Headshot', 'Only headshot-capable attacks (mostly guns) can headshot')}${ck('down', 'Target knocked down')}${ck('dodging', 'Target dodging (×0.8)')}
+      ${ck('back', 'Hit from behind (×1.2)')}${ck('head', `Headshot (×${+dmgHeadshot(att, DMG.arm, res && res.move, tgt).rate.toFixed(2)})`, 'Only shots from weapons with a headshot rating get a bonus: ×4 × the rating × headshot decals. Ratings: Bow 700%, M2G-87 100%, Sniper Rifle 65%, Assault Rifle 40%, Revolver 35%, Rocket Launcher 30%. Melee hits and every other weapon get ×1.')}${ck('down', 'Target knocked down')}${ck('dodging', 'Target dodging (×0.8)')}
       ${ck('counter', 'Target attacking (crit ×1.5)')}${ck('tired', 'Target out of stamina (crit ×2)')}${ck('blind', 'Target blinded (crit ×2)')}${ck('flipped', 'Target just-guarded off (crit ×2)')}
       ${tgt.kind === 'ffm' && tgt.hardRate ? ck('hardDamage', `Hard-damage window open (×${tgt.hardRate})`) : ''}
       ${tgt.kind === 'fighter' ? ck('guard', 'Target guards', 'Blocked hits shrink by its weapon guard rate') + (o.guard ? ck('justGuard', 'Just guard') : '') : ''}

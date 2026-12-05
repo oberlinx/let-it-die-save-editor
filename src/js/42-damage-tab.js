@@ -124,7 +124,7 @@ function renderDamage() {
       <div class="dmgCard">${dmgAttackerHtml(att, res)}</div>
       <div class="dmgCard">${dmgTargetHtml(tgt)}</div>
     </div>
-    <div class="dmgCard" style="margin-top:12px;">${dmgSituationHtml(att, tgt)}</div>
+    <div class="dmgCard" style="margin-top:12px;">${dmgSituationHtml(att, tgt, res)}</div>
     <div class="dmgCard dmgResult" style="margin-top:12px;">${dmgResultHtml(att, tgt, res)}</div>`;
   window.scrollTo(0, scroll);
   const input = document.getElementById('dmg-decal-search');
@@ -235,12 +235,12 @@ function dmgTargetHtml(tgt) {
     ${decals}`;
 }
 
-function dmgSituationHtml(att, tgt) {
+function dmgSituationHtml(att, tgt, res) {
   const o = DMG.opt;
   const ck = (k, l, t) => `<label class="dmgCheck" ${t ? `title="${escapeHtml(t)}"` : ''}><input type="checkbox" data-dmg-check="opt:${k}" ${o[k] ? 'checked' : ''}> ${escapeHtml(l)}</label>`;
   return `<div class="eyebrow" style="margin-bottom:6px;">Situation</div>
     <div class="dmgChecks">
-      ${ck('back', 'Hit from behind (×1.2)')}${ck('head', 'Headshot', 'Only headshot-capable attacks (mostly guns) can headshot')}${ck('down', 'Target knocked down')}${ck('dodging', 'Target dodging (×0.8)')}
+      ${ck('back', 'Hit from behind (×1.2)')}${ck('head', `Headshot (×${+dmgHeadshot(att, DMG.arm, res && res.move, tgt).rate.toFixed(2)})`, 'Only shots from weapons with a headshot rating get a bonus: ×4 × the rating × headshot decals. Ratings: Bow 700%, M2G-87 100%, Sniper Rifle 65%, Assault Rifle 40%, Revolver 35%, Rocket Launcher 30%. Melee hits and every other weapon get ×1.')}${ck('down', 'Target knocked down')}${ck('dodging', 'Target dodging (×0.8)')}
       ${ck('counter', 'Target attacking (crit ×1.5)')}${ck('tired', 'Target out of stamina (crit ×2)')}${ck('blind', 'Target blinded (crit ×2)')}${ck('flipped', 'Target just-guarded off (crit ×2)')}
       ${tgt.kind === 'ffm' && tgt.hardRate ? ck('hardDamage', `Hard-damage window open (×${tgt.hardRate})`) : ''}
       ${tgt.kind === 'fighter' ? ck('guard', 'Target guards', 'Blocked hits shrink by its weapon guard rate') + (o.guard ? ck('justGuard', 'Just guard') : '') : ''}

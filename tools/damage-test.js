@@ -7,7 +7,8 @@
 //    by the engine's native part (DMG_NATIVE_TYPES), or is listed as having no effect on damage (DMG_NODMG_TYPES).
 //    A new decal type in a game update fails here until it's sorted into one of them.
 // 2. CalcPartParam: the four parts in docs/damage-formula.md give the documented values.
-// 3. Sanity: for each fighter with a weapon in the given saves (default: those in tools/tests.config.json, first 3),
+// 3. Headshot: the per-weapon rate (base × hsscl) only on shots; every gun lists its shot first.
+// 4. Sanity: for each fighter with a weapon in the given saves (default: those in tools/tests.config.json, first 3),
 //    one hit on a Tuber and a boss gives a positive, finite number, min <= max, and crit >= non-crit.
 // masters.db comes from tools/tests.config.json ("masters").
 const fs = require('fs');
@@ -40,6 +41,18 @@ const ok = msg => console.log('  ok   ' + msg);
   const cpp = ed.run('[dmgCalcPartParam(10, 405, 1.055), dmgCalcPartParam(10, 1041, 1.045), dmgCalcPartParam(10, 905, 1.135), dmgCalcPartParam(10, 89, 1.145), dmgCalcPartParam(1, 500, 1.1)]');
   const want = [628, 1481, 2718, 289, 500];
   if (JSON.stringify(cpp) !== JSON.stringify(want)) fail(`got ${cpp}, want ${want}`); else ok(`${want.join(', ')}`);
+
+  console.log('Headshot and gun moves');
+  const hs = ed.run(`(() => {
+    const att = (num, hsscl, gun) => ({ arms: { R: { empty: false, gun, num, hsscl } }, S: { HeadShotDamageUpRate: 1 } });
+    const rate = (num, hsscl, gun, id) => dmgHeadshot(att(num, hsscl, gun), 'R', { id }, {}).rate;
+    const gunsWithoutShot = [...DMG_GUN_TYPES].filter(n => !/_Fire/.test(dmgMovesFor(n)[0].id));
+    return { bow: rate(46, 700, true, 'ANI_CH_ATK_WP46_Fire'), ar: rate(31, 40, true, 'ANI_CH_ATK_WP31_Fire'), bash: rate(31, 40, true, 'ANI_CH_ATK_WP31_Attack'), melee: rate(1, 100, false, 'ANI_CH_ATK_WP01_Special_Out'), gunsWithoutShot };
+  })()`);
+  const hsWant = { bow: 28, ar: 1.6, bash: 1, melee: 1 };
+  const hsBad = Object.keys(hsWant).filter(k => Math.abs(hs[k] - hsWant[k]) > 1e-4);
+  if (hsBad.length) fail('headshot rates: ' + hsBad.map(k => `${k} ${hs[k]} (want ${hsWant[k]})`).join(', ')); else ok('headshot: Bow shot ×28, Assault Rifle shot ×1.6, bash and melee ×1');
+  if (hs.gunsWithoutShot.length) fail('guns whose first move is not a shot: ' + hs.gunsWithoutShot.join(', ')); else ok('every gun offers its shot first');
 
   console.log('Sanity');
   let saves = process.argv.slice(2);
