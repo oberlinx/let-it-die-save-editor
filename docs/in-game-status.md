@@ -8,6 +8,8 @@ When you test one in game, keep a backup of your save, then note the date, the s
 
 | Feature | Where | What to check | Editor file |
 |---|---|---|---|
+| Research a step from R&D Materials | R&D Materials tab, Next steps | After the download the part is at the new level on the R&D screen, its next step is offered, the materials and SPLithium are gone, and Choku-Funsha shows no error. Try three kinds of step: one more level of a developed part, developing a part from its blueprint, and the first step of a next tier (the last two were only tested on made-up entries). With a ★6 research quest taken, check its progress too | `45-rnd-actions.js` |
+| Send materials straight to the Storage Box | R&D Materials tab, Send missing | The materials appear in the Storage Box and can be used for research | `45-rnd-actions.js` |
 | Remove boss floors planned past the game's own | Location tab, Lock boss floors (with "Leave as rolled"), or the Save check's "Let the game plan them" | After the download, the game plans the next boss floors itself as you go, and the floors still planned (the next 3) play as before | `14-location-floors-runs.js` (the "Not yet tested in game" note), `29-save-check.js` |
 | Defense lineup, alarm and kidnap protection edits | Defense tab | Defenders are on defense in game, the alarm works, and kidnap protection holds | `31-compare-and-copy.js` ("Not yet confirmed in game") |
 | Adding new Death Boxes | Death Boxes tab | New boxes appear and open with what was set | `27-lost-bags-death-boxes.js` |
@@ -48,3 +50,6 @@ When you test one in game, keep a backup of your save, then note the date, the s
 | Max everything safe | 2026-10-15 | |
 | Max all fighters | 2026-10-15 | |
 | The Save check's fix buttons | 2026-10-15 | Every one tried so far worked; if one you haven't used before goes wrong, note which |
+| R&D order of payment | 2026-12-05 | Research takes materials from the Death Bag first, then the Storage Box |
+| R&D Materials: research costs and what counts as on hand | 2026-12-05 | Materials and SPLithium matched the R&D screen on two steps, SPLithium on a third ([rnd-costs.md](rnd-costs.md)). Death Bag materials count |
+| Reward Box entries with a large quantity | 2026-12-05 | They work. The Reward Box blocks leaving with more than 50 entries and is released at 50 |

@@ -265,6 +265,22 @@
   .stewTable { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 12px; }
   .stewTable th { text-align: left; font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; font-weight: normal; padding: 4px 8px; border-bottom: 1px solid var(--panel-border); }
   .stewTable td { padding: 5px 8px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  /* R&D Materials tab */
+  .rndTable td { vertical-align: top; }
+  .rndTable .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rndMat { background: none; border: none; padding: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; }
+  .rndMat:hover { color: var(--accent-bright); }
+  .rndElse, .rndLevels { font-size: 10.5px; color: var(--text-faint); margin-top: 2px; }
+  .rndShort { color: var(--warn); }
+  .rndOk { color: var(--good-bright); }
+  .rndTable tr.rndOpen > td { padding: 0 0 8px; }
+  .rndSendRow { padding: 4px 0 6px; }
+  .rndSel { margin: 0 0 8px; }
+  .rndPinCtl { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .listRow.rndUse > input[type=checkbox] { width:auto; flex:none; }
+  .listRow.rndUse { flex-wrap: wrap; }
+  .listRow.rndUse .name { min-width: 200px; }
+  @media (max-width: 700px) { .rndTable .rndOpt { display: none; } .rndTable th, .rndTable td { padding-left: 3px; padding-right: 3px; font-size: 11px; } }
   /* Current Run tab: plain sans-serif for reading, colored tiles */
   .run { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 14px; }
   .run .runHead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 14px; }
