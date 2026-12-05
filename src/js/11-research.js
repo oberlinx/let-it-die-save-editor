@@ -98,23 +98,39 @@ function isPsOnlyPart(ptid) {
 // researchFinishedCount(): number of FINISHED level entries in the research list. The game adds one to "Research done"
 // (playlog.base.total_research_cnt) for every level it finishes, so this is what the counter should have gained.
 function researchFinishedCount() { return arr(SAVE && SAVE.user_research).filter(r => r && r.research_type === 'FINISHED').length; }
+// the starting blueprints' parts, which come with the account and are never researched
+const researchInitialSet = () => new Set(arr(AP && AP.partresearch).filter(r => Number(r.is_initial) === 1).map(r => r.ptid));
+// researchDevelopedCount(): how many different parts have been developed (have a finished level), starting ones aside.
+// The game counts each in playlog.base.shop_enable_equip_kind when its first level is finished.
+function researchDevelopedCount() {
+  const init = researchInitialSet();
+  return new Set(arr(SAVE && SAVE.user_research).filter(r => r && r.research_type === 'FINISHED' && !init.has(r.ptid)).map(r => r.ptid)).size;
+}
+// researchCountsNow(): the snapshot to take before a research edit and hand to adjustResearchDone() afterwards.
+const researchCountsNow = () => ({ levels: researchFinishedCount(), parts: researchDevelopedCount() });
 // researchDoneExpected(): what "Research done" would be if every finished level in the list had been researched in play.
 // The starting blueprints come with the account (never researched), so their levels are left out. In saves the game wrote
 // itself the counter sits within a few of this number; research written by tools leaves it far below.
 function researchDoneExpected() {
-  const init = new Set(arr(AP && AP.partresearch).filter(r => Number(r.is_initial) === 1).map(r => r.ptid));
+  const init = researchInitialSet();
   return arr(SAVE && SAVE.user_research).filter(r => r && r.research_type === 'FINISHED' && !init.has(r.ptid)).length;
 }
-// adjustResearchDone(before): after a research edit, add the finished levels it created to "Research done". Same idea as
+// adjustResearchDone(before): after a research edit, add the finished levels it created to "Research done" and the parts
+// it developed to the developed-parts counter (before is a researchCountsNow() snapshot). Same idea as
 // adjustStampFromResearch: move the save's own figure by exactly what the edit added, instead of recomputing it, because
 // the counter in played saves is not a clean function of the list (research done by tools or in older versions is not in it).
-// Removing research never lowers it (the game only counts up). Returns how many were added; a save without the counter is left alone.
+// Removing research never lowers them (the game only counts up). Returns how many levels were added to "Research done";
+// a save without one of the counters doesn't gain it.
 function adjustResearchDone(before) {
-  const gained = researchFinishedCount() - before;
+  const now = researchCountsNow();
   const base = SAVE && SAVE.playlog && SAVE.playlog[0] && SAVE.playlog[0].base;
-  if (gained <= 0 || !base || !('total_research_cnt' in base)) return 0;
-  base.total_research_cnt = (Number(base.total_research_cnt) || 0) + gained;
-  return gained;
+  const add = (key, n) => {
+    if (n <= 0 || !base || !(key in base)) return 0;
+    base[key] = (Number(base[key]) || 0) + n;
+    return n;
+  };
+  add('shop_enable_equip_kind', now.parts - before.parts);
+  return add('total_research_cnt', now.levels - before.levels);
 }
 // isResearchBulkAllowed(ptid): gate used by "Max all" / "+5 all". Normal allowed parts always pass;
 // PS-only parts pass only when the checkbox is ticked, they are researchable, not blocklisted, and have a blueprint.
@@ -350,6 +366,29 @@ function normalizeResearchMarkers(research, found, skip) {
   return changed;
 }
 
+// ==== Writing research entries ====
+// the two starter weapons: their level-2 entry has no predecessor (see normalizeResearchMarkers)
+const STARTER_PTIDS = new Set([ 'PT_ARM_WP005_001', 'PT_ARM_WP006_001' ]);
+// researchEntry(): a FINISHED entry as the game writes it. Level 1 points back to the previous part of the upgrade
+// chain at its max, later levels to the level below; top marks the part's highest one.
+function researchEntry(ptid, lvl, top) {
+  let bp = ptid, bl = lvl - 1;
+  if (lvl === 1) { bp = prevPtid(ptid); bl = bp ? maxPartLevel(PT_INDEX[bp]) : 0; }
+  else if (lvl === 2 && STARTER_PTIDS.has(ptid)) { bp = ''; bl = 0; }
+  return { ptid, lvl, research_type: 'FINISHED', receive_type: top ? 'CHARGE' : 'FINISHED', is_announced: 1, is_checked: 1, before_ptid: bp, before_lvl: bl };
+}
+// researchFinishStep(): finish one more level of a part, leaving its earlier FINISHED entries as they are. The part's
+// next-step / blueprint entries go; run normalizeResearchMarkers() afterwards for the new ones.
+function researchFinishStep(research, ptid, lvl) {
+  for (let i = research.length - 1; i >= 0; i--) {
+    const r = research[i];
+    if (r.ptid !== ptid) continue;
+    if (r.research_type !== 'FINISHED') research.splice(i, 1);
+    else if (r.receive_type === 'CHARGE') r.receive_type = 'FINISHED';
+  }
+  research.push(researchEntry(ptid, lvl, true));
+}
+
 // ==== Research tab (wireBlueprints) ====
 // wireBlueprints(): builds and wires the whole Research / Blueprints tab against SAVE.user_research.
 // All edits mutate SAVE.user_research directly (shipped on download). Inner helpers:
@@ -375,8 +414,6 @@ function wireBlueprints() {
   function isUnlocked(ptid) {
     return !!entryFor(ptid);
   }
-  // the two starter weapons: their level-2 entry has no predecessor (see normalizeResearchMarkers)
-  const STARTER_PTIDS = new Set([ 'PT_ARM_WP005_001', 'PT_ARM_WP006_001' ]);
   // blueprints every new game starts with (master_part_research.is_initial)
   const INITIAL_PTIDS = new Set((AP.partresearch || []).filter(r => Number(r.is_initial) === 1).map(r => r.ptid));
   if (!INITIAL_PTIDS.size) for (const id of STARTER_PTIDS) INITIAL_PTIDS.add(id);
@@ -389,36 +426,11 @@ function wireBlueprints() {
     }
   }
   // writeLadder(ptid, lvl): rewrite the part's research as FINISHED entries 1..lvl (clamped to the part's max).
-  // Level 1 chains back to the previous part in the upgrade chain at its max level.
   function writeLadder(ptid, lvl) {
     removeEntry(ptid);
     const rec = PT_INDEX[ptid];
     const top = Math.max(1, Math.min(lvl || 1, maxPartLevel(rec) || 1));
-    const prev = prevPtid(ptid);
-    const prevTop = prev ? maxPartLevel(PT_INDEX[prev]) : 0;
-    for (let l = 1; l <= top; l++) {
-      let bp, bl;
-      if (l === 1) {
-        bp = prev;
-        bl = prev ? prevTop : 0;
-      } else if (l === 2 && STARTER_PTIDS.has(ptid)) {
-        bp = '';
-        bl = 0;
-      } else {
-        bp = ptid;
-        bl = l - 1;
-      }
-      research.push({
-        ptid: ptid,
-        lvl: l,
-        research_type: 'FINISHED',
-        receive_type: l === top ? 'CHARGE' : 'FINISHED',
-        is_announced: 1,
-        is_checked: 1,
-        before_ptid: bp,
-        before_lvl: bl
-      });
-    }
+    for (let l = 1; l <= top; l++) research.push(researchEntry(ptid, l, l === top));
   }
   // addEntry(ptid): ensure the part is at least developed at level 1 (no-op if already developed)
   function addEntry(ptid) {
@@ -491,7 +503,7 @@ function wireBlueprints() {
         const e = entryFor(p.id);
         const maxLvl = maxPartLevel(p);
         const dispMax = maxDisplayLevel(p);
-        return `<div class="listRow">\n                  <input type="checkbox" data-bp="${p.id}" ${unlocked ? 'checked' : ''}>\n                  <div class="name">${partIcon(p.id, 30)}${escapeHtml(p.name)} ${p.is_limitbreak ? '<span class="badge lb">Uncap · in-game +' + dispMax + '</span>' : `<span class="badge">in-game +${dispMax}</span>`} ${!unlocked && researchKnownState(research, p.id) ? `<span class="badge" style="border-color:var(--accent);" title="The game has this blueprint: ${researchKnownState(research, p.id) === 'known' ? 'analysed, waiting for R&amp;D' : 'picked up but not analysed yet'}. Ticking it develops it (+0); unticking it again puts it back to this.">${RESEARCH_KNOWN_LABEL[researchKnownState(research, p.id)]}</span>` : ''} ${isPsOnlyPart(p.id) ? '<span class="badge" title="PlayStation-only; a PC game needs to be modded to have it">PS only</span>' : ''} ${armorSkinCapable(p) ? (armorSkinUnlocked(research, p.id) ? '<span class="badge" title="Researched to +4 or more, so the game offers it as an Armor Skin">skin unlocked</span>' : '<span class="badge" style="opacity:.55;" title="Researching this to +4 unlocks it as an Armor Skin">skin at +4</span>') : ''} ${hasNoBlueprint(p.id) ? '<span class="badge" style="background:var(--accent); color:#fff;">(THIS HAS NO BLUEPRINT)</span>' : ''}</div>\n                  ${unlocked ? `<span style="font-size:11px; color:var(--text-dim);">+</span><input type="number" class="bp-level" data-bp-level="${p.id}" min="${minDisplayLevel(p)}" max="${dispMax}" value="${displayFromRaw(p, e ? e.lvl : 1)}" style="width:60px;" title="In-game level, +${minDisplayLevel(p)} to +${dispMax}">` : ''}\n                  <div class="id">${p.id}</div>\n                </div>`;
+        return `<div class="listRow">\n                  <input type="checkbox" data-bp="${p.id}" ${unlocked ? 'checked' : ''}>\n                  <div class="name">${partIcon(p.id, 30)}${escapeHtml(p.name)} ${p.is_limitbreak ? '<span class="badge lb">Uncap · in-game +' + dispMax + '</span>' : `<span class="badge">in-game +${dispMax}</span>`} ${!unlocked && researchKnownState(research, p.id) ? `<span class="badge" style="border-color:var(--accent);" title="The game has this blueprint: ${researchKnownState(research, p.id) === 'known' ? 'analysed, waiting for R&amp;D' : 'picked up but not analysed yet'}. Ticking it develops it (+0); unticking it again puts it back to this.">${RESEARCH_KNOWN_LABEL[researchKnownState(research, p.id)]}</span>` : ''} ${isPsOnlyPart(p.id) ? '<span class="badge" title="PlayStation-only; a PC game needs to be modded to have it">PS only</span>' : ''} ${armorSkinCapable(p) ? (armorSkinUnlocked(research, p.id) ? '<span class="badge" title="Researched to +4 or more, so the game offers it as an Armor Skin">skin unlocked</span>' : '<span class="badge" style="opacity:.55;" title="Researching this to +4 unlocks it as an Armor Skin">skin at +4</span>') : ''} ${hasNoBlueprint(p.id) ? '<span class="badge" style="background:var(--accent); color:#fff;">(THIS HAS NO BLUEPRINT)</span>' : ''}</div>\n                  ${unlocked ? `<span style="font-size:11px; color:var(--text-dim);">+</span><input type="number" class="bp-level" data-bp-level="${p.id}" min="${minDisplayLevel(p)}" max="${dispMax}" value="${displayFromRaw(p, e ? e.lvl : 1)}" style="width:60px;" title="In-game level, +${minDisplayLevel(p)} to +${dispMax}">` : ''}\n                  ${rndResearchPin(p.id, !!e && e.lvl >= maxLvl)}<div class="id">${p.id}</div>\n                </div>`;
       }).join('')}\n            </div>\n          </div>`).join('');
     }
     document.getElementById('bp-slot-content').innerHTML = renderSlotGroup(researchSubTab);
@@ -502,11 +514,12 @@ function wireBlueprints() {
         renderList(document.getElementById('bp-filter').value);
       });
     });
+    wireResearchPins(() => renderList(document.getElementById('bp-filter').value));
     document.querySelectorAll('[data-bp]').forEach(cb => {
       cb.addEventListener('change', () => {
         // research feeds the Stamp Rally totals, so snapshot them first and let adjustStampFromResearch apply the difference
         const before = stampTotalsNow();
-        const doneBefore = researchFinishedCount();
+        const doneBefore = researchCountsNow();
         setUnlocked(cb.dataset.bp, cb.checked);
         adjustStampFromResearch(before);
         adjustResearchDone(doneBefore);
@@ -524,7 +537,7 @@ function wireBlueprints() {
         if (v < lo) toast(`Clamped to this part's lowest level (+${lo})`);
         v = Math.max(lo, Math.min(hi, v));
         const before = stampTotalsNow();
-        const doneBefore = researchFinishedCount();
+        const doneBefore = researchCountsNow();
         const err = setLevel(inp.dataset.bpLevel, rawFromDisplay(rec, v));
         if (err) toast(err, true);
         // re-render so the "next level" markers and research stamps follow
@@ -548,7 +561,7 @@ function wireBlueprints() {
     const shown = blueprintableParts().filter(p => (!filter || norm(p.name).includes(norm(filter))) && partSlotLabel(p) === researchSubTab);
     const parts = shown.filter(p => isResearchBulkAllowed(p.id));
     const before = stampTotalsNow();
-    const doneBefore = researchFinishedCount();
+    const doneBefore = researchCountsNow();
     const done = new Set;
     for (const p of parts) {
       for (const id of chainOf(p.id)) {
@@ -584,7 +597,7 @@ function wireBlueprints() {
     }
     let changed = 0, alreadyAbove = 0;
     const before = stampTotalsNow();
-    const doneBefore = researchFinishedCount();
+    const doneBefore = researchCountsNow();
     for (const [id, target] of targets) {
       const cur = entryFor(id) ? entryFor(id).lvl : 0;
       if (cur > target) { alreadyAbove++; continue; }
@@ -599,7 +612,7 @@ function wireBlueprints() {
   // Remove all: wipe research, then restore the starting blueprints at level 1
   document.getElementById('bp-remove-all').addEventListener('click', () => {
     const before = stampTotalsNow();
-    const doneBefore = researchFinishedCount();
+    const doneBefore = researchCountsNow();
     // emptied in place (not reassigned) because `research` is the SAVE.user_research array itself
     research.length = 0;
     // every new game starts with these researched; keep them at their first level

@@ -502,28 +502,27 @@ function tdmBlueprintItemIds() {
 }
 
 // ==== Storage deposits ====
+// One item (material, blueprint, ...) as a new instance in the given empty slot.
+function storagePutItem(slotIdx, itemId, suffix) {
+  const eitemid = 'edit-' + Math.random().toString(16).slice(2) + Date.now().toString(16) + (suffix || '');
+  SAVE.cl.items.push({ eitemid, itemId, gettime: Math.floor(Date.now() / 1e3) });
+  SAVE.cl.slots[slotIdx] = { slot: slotIdx, eptid: '-1', emsrid: '-1', ebstid: '-1', eitemid };
+}
+// The same for a mushroom; cooked only for a roastable one.
+function storagePutMushroom(slotIdx, msrid, cooked, suffix) {
+  const emsrid = 'edit-' + Math.random().toString(16).slice(2) + Date.now().toString(16) + (suffix || '');
+  SAVE.cl.msrs.push({ emsrid, msrid, gettime: Math.floor(Date.now() / 1e3), eefcid: '', tefcid: '', state: cooked ? 1 : 0, cooked: !!cooked });
+  SAVE.cl.slots[slotIdx] = { slot: slotIdx, eptid: '-1', emsrid, ebstid: '-1', eitemid: '-1' };
+}
 // Put blueprint items into free slots (stops when full); returns how many were added.
 // New instances get an 'edit-' prefixed random id so they are distinguishable from game ids and can't collide
 // with an existing one (random + timestamp + counter).
 function depositBlueprintIds(itemIds) {
-  const cl = SAVE.cl;
   let added = 0;
   for (const itemId of itemIds) {
     const emptyIdx = storageFreeSlotIndex();
     if (emptyIdx < 0) break;
-    const eitemid = 'edit-' + Math.random().toString(16).slice(2) + Date.now().toString(16) + added;
-    cl.items.push({
-      eitemid: eitemid,
-      itemId: itemId,
-      gettime: Math.floor(Date.now() / 1e3)
-    });
-    cl.slots[emptyIdx] = {
-      slot: emptyIdx,
-      eptid: '-1',
-      emsrid: '-1',
-      ebstid: '-1',
-      eitemid: eitemid
-    };
+    storagePutItem(emptyIdx, itemId, added);
     added++;
   }
   return added;
@@ -596,23 +595,7 @@ function depositToStorage(rec) {
       }
       // uncookable mushrooms are deposited raw so the save never holds a cooked state the game doesn't allow
       const actuallyCooked = cooked && !!rec.enable_roast;
-      const emsrid = 'edit-' + Math.random().toString(16).slice(2) + Date.now().toString(16) + n;
-      cl.msrs.push({
-        emsrid: emsrid,
-        msrid: rec.id,
-        gettime: Math.floor(Date.now() / 1e3),
-        eefcid: '',
-        tefcid: '',
-        state: actuallyCooked ? 1 : 0,
-        cooked: actuallyCooked
-      });
-      cl.slots[emptyIdx] = {
-        slot: emptyIdx,
-        eptid: '-1',
-        emsrid: emsrid,
-        ebstid: '-1',
-        eitemid: '-1'
-      };
+      storagePutMushroom(emptyIdx, rec.id, actuallyCooked, n);
     } else if (sbCategory === 'bst') {
       const cooked = !!(document.getElementById('sb-add-cooked') || {}).checked;
       const ebstid = 'edit-' + Math.random().toString(16).slice(2) + Date.now().toString(16) + n;
@@ -632,19 +615,7 @@ function depositToStorage(rec) {
         eitemid: '-1'
       };
     } else {
-      const eitemid = 'edit-' + Math.random().toString(16).slice(2) + Date.now().toString(16) + n;
-      cl.items.push({
-        eitemid: eitemid,
-        itemId: rec.id,
-        gettime: Math.floor(Date.now() / 1e3)
-      });
-      cl.slots[emptyIdx] = {
-        slot: emptyIdx,
-        eptid: '-1',
-        emsrid: '-1',
-        ebstid: '-1',
-        eitemid: eitemid
-      };
+      storagePutItem(emptyIdx, rec.id, n);
     }
     deposited++;
   }

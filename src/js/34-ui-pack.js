@@ -18,7 +18,7 @@ function uiLsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { 
 // Tab groups (the five top-level sections) and which tab ids belong to each; tabs not listed fall into "tools".
 const TAB_GROUPS = [
   { id: 'account', label: 'Account', tabs: [ 'account', 'vip', 'dates', 'stats', 'hub', 'rally' ] },
-  { id: 'items', label: 'Items', tabs: [ 'storage', 'rewards', 'bags', 'boxes', 'decals', 'stews', 'research', 'collection' ] },
+  { id: 'items', label: 'Items', tabs: [ 'storage', 'rewards', 'bags', 'boxes', 'decals', 'stews', 'research', 'materials', 'collection' ] },
   { id: 'fighters', label: 'Fighters', tabs: [ 'fighters', 'layouts', 'defense', 'quests', 'graves' ] },
   { id: 'run', label: 'Run & Floors', tabs: [ 'location', 'run', 'jackals' ] },
   { id: 'tools', label: 'Tools', tabs: [ 'damage', 'photos', 'compare', 'raw', 'jdiff' ] }
@@ -73,6 +73,7 @@ const UI_KEYWORDS = {
   fighters: 'fighter freezer grade level limit break stats hp str dex vit stm luk gas mask class model gear inventory parts weapons armor skins hanger name delete recover add max all',
   layouts: 'layout loadout build preset decal equip',
   research: 'research blueprint blueprints parts weapons armor level chokufunsha funshot',
+  materials: 'r&d rnd research materials material cost needed missing shopping list farm chokufunsha splithium metal mushroom pin spare surplus maker ready',
   decals: 'decal decals skill stock slots',
   stews: 'stew stews rarity seed queue cook',
   bags: 'mystery bag lost bag bags',

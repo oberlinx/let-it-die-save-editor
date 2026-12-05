@@ -32,13 +32,13 @@ const PRESENT_TYPES = [ {
 // Currently selected reward type in the Reward Box add form.
 let rbType = 'MONEY';
 
-// HTML for the Reward Box tab. The game blocks leaving the Waiting Room once the box reaches PRESENT_BOX_LIMIT (default 50) items,
+// HTML for the Reward Box tab. The game blocks leaving the Waiting Room while the box holds more than PRESENT_BOX_LIMIT (default 50) entries,
 // so the limit is read from masters.db and a warning is shown instead of letting users silently lock themselves in.
 function blockRewardBox() {
   const presents = SAVE.presents;
   const n = presents.length;
   const lim = constIntOf('PRESENT_BOX_LIMIT', 50) || 50;   // masters.db master_const_int
-  const warn = n >= lim ? `<div class="warnNote">${n} items -- at ${lim}+ the game blocks leaving the Waiting Room for the tower or raiding until this drops below ${lim}.</div>` : '';
+  const warn = n > lim ? `<div class="warnNote">${n} items -- with more than ${lim} the game blocks leaving the Waiting Room for the tower or raiding until this is back to ${lim}.</div>` : '';
   const capNote = n > 999 ? '<div class="warnNote">Over 999 -- the in-game display caps at "999+"; there\'s no real storage limit, just a display cap.</div>' : '';
   return `<section class="block">\n    <div class="block-head"><div><div class="eyebrow">Mailbox</div><h2>Reward Box</h2></div></div>\n    <div class="block-body">\n      ${warn}${capNote}\n      <div class="eyebrow" style="margin-bottom:6px;">Add a reward</div>\n      <div class="grid" style="margin-bottom:8px;">\n        <div class="field"><label>Type</label><select id="rb-type" style="width:100%; background:var(--bg); border:1px solid var(--panel-border); color:var(--text); padding:7px 8px; font-family:var(--mono);">\n          ${PRESENT_TYPES.map(t => `<option value="${t.id}" ${t.id === rbType ? 'selected' : ''}>${t.label}</option>`).join('')}\n        </select></div>\n      </div>\n      <div id="rb-add-form"></div>\n      <div class="toolbar" style="margin-top:10px;"><button class="subtle" id="rb-clear">Clear all</button><div class="count">${n} items</div></div>\n      <div class="listBlock" id="rb-list">\n        ${presents.map((p, i) => rewardRow(p, i)).join('') || '<div style="padding:10px; color:var(--text-faint); font-size:12px;">Empty.</div>'}\n      </div>\n    </div>\n  </section>`;
 }

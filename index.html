@@ -272,6 +272,22 @@
   .stewTable { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 12px; }
   .stewTable th { text-align: left; font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; font-weight: normal; padding: 4px 8px; border-bottom: 1px solid var(--panel-border); }
   .stewTable td { padding: 5px 8px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  /* R&D Materials tab */
+  .rndTable td { vertical-align: top; }
+  .rndTable .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rndMat { background: none; border: none; padding: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; }
+  .rndMat:hover { color: var(--accent-bright); }
+  .rndElse, .rndLevels { font-size: 10.5px; color: var(--text-faint); margin-top: 2px; }
+  .rndShort { color: var(--warn); }
+  .rndOk { color: var(--good-bright); }
+  .rndTable tr.rndOpen > td { padding: 0 0 8px; }
+  .rndSendRow { padding: 4px 0 6px; }
+  .rndSel { margin: 0 0 8px; }
+  .rndPinCtl { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .listRow.rndUse > input[type=checkbox] { width:auto; flex:none; }
+  .listRow.rndUse { flex-wrap: wrap; }
+  .listRow.rndUse .name { min-width: 200px; }
+  @media (max-width: 700px) { .rndTable .rndOpt { display: none; } .rndTable th, .rndTable td { padding-left: 3px; padding-right: 3px; font-size: 11px; } }
   /* Current Run tab: plain sans-serif for reading, colored tiles */
   .run { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 14px; }
   .run .runHead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 14px; }
@@ -2843,7 +2859,7 @@ async function loadMastersBuffer(buf) {
     };
     // optional tables: tolerate absence (a modded or older masters.db may lack them; the features that use them then fall back to empty or default data instead of the whole load failing)
     // damage calculator tables (Tools > Damage): its tab says what's missing instead of failing the load
-    for (const [key, sql] of DMG_MASTER_TABLES.concat([['questParamText', 'SELECT qid, no, val FROM master_quest_param_text'], ['questParamDesc', 'SELECT qid, no, val FROM master_quest_param_desc_text'], ['rewards', 'SELECT * FROM master_reward'], ['expertLvl', 'SELECT ptarmtp, lvl, abp FROM master_expert_lvl_reward'], ['stampBonus', 'SELECT * FROM master_stamp_bonus'], ['stampFloors', 'SELECT * FROM master_stamp'], ['hvnFloors', "SELECT id, areaid, no, mbsmin, mbsmax, mbslvlmin, mbslvlmax FROM master_floor WHERE stgid = 'S_HVN'"], ['jackals', 'SELECT * FROM master_jackal'], ['magazines', 'SELECT * FROM master_magazine'], ['magazineBonus', 'SELECT * FROM master_magazine_bonus'], ['hvnBossDrops', "SELECT d.flrid, d.areaid, d.refareaid, d.type, d.grp, d.freq FROM master_floor_drop_gen d JOIN master_floor f ON f.id = d.flrid AND f.areaid = d.areaid WHERE f.stgid = 'S_HVN' AND f.mbsmax > 0 AND (d.type IN ('PTGENTP_TRBOX_L', 'PTGENTP_TRBOX_SPXL_RARE', 'PTGENTP_SPXL', 'PTGENTP_TRZAKO') OR d.type LIKE 'PTGENTP_MBOSS%')"], ['questCats', 'SELECT * FROM master_quest_category'], ['bagGen', 'SELECT * FROM master_mysterybag_content_gen'], ['bagGenOdds', "SELECT * FROM master_mysterybag_content_gen_odds WHERE odds_id = (SELECT odds_id FROM master_mysterybag_content_odds ORDER BY expires DESC LIMIT 1)"], ['boxGen', 'SELECT * FROM master_deathbox_content_gen'], ['hubCustom', 'SELECT * FROM master_hubcustomize'], ['floorInfo', 'SELECT id, sname, stgid, stgpfx, name FROM master_floor'], ['freezer', 'SELECT * FROM master_freezer'], ['restroomLevels', 'SELECT * FROM master_prison'], ['bodies', 'SELECT id, gender FROM master_body'], ['gasmasks', 'SELECT id, gender FROM master_gasmask'], ['fortWhistle', 'SELECT * FROM master_fort_whistle'], ['hvnBossAreas', 'SELECT flrid, refareaid, freq FROM master_ref_boss_area_setting'], ['hvnBossKis', "SELECT areaid, kis FROM master_area_setting_unit WHERE stgid = 'S_HVN' AND unit = 'HEAVEN_BOSS'"]])) {
+    for (const [key, sql] of DMG_MASTER_TABLES.concat([['questParamText', 'SELECT qid, no, val FROM master_quest_param_text'], ['questParamStr', 'SELECT qid, no, val FROM master_quest_param_str'], ['questParamInt', 'SELECT qid, no, val FROM master_quest_param_int'], ['questParamDesc', 'SELECT qid, no, val FROM master_quest_param_desc_text'], ['rewards', 'SELECT * FROM master_reward'], ['expertLvl', 'SELECT ptarmtp, lvl, abp FROM master_expert_lvl_reward'], ['stampBonus', 'SELECT * FROM master_stamp_bonus'], ['stampFloors', 'SELECT * FROM master_stamp'], ['hvnFloors', "SELECT id, areaid, no, mbsmin, mbsmax, mbslvlmin, mbslvlmax FROM master_floor WHERE stgid = 'S_HVN'"], ['jackals', 'SELECT * FROM master_jackal'], ['magazines', 'SELECT * FROM master_magazine'], ['magazineBonus', 'SELECT * FROM master_magazine_bonus'], ['hvnBossDrops', "SELECT d.flrid, d.areaid, d.refareaid, d.type, d.grp, d.freq FROM master_floor_drop_gen d JOIN master_floor f ON f.id = d.flrid AND f.areaid = d.areaid WHERE f.stgid = 'S_HVN' AND f.mbsmax > 0 AND (d.type IN ('PTGENTP_TRBOX_L', 'PTGENTP_TRBOX_SPXL_RARE', 'PTGENTP_SPXL', 'PTGENTP_TRZAKO') OR d.type LIKE 'PTGENTP_MBOSS%')"], ['questCats', 'SELECT * FROM master_quest_category'], ['bagGen', 'SELECT * FROM master_mysterybag_content_gen'], ['bagGenOdds', "SELECT * FROM master_mysterybag_content_gen_odds WHERE odds_id = (SELECT odds_id FROM master_mysterybag_content_odds ORDER BY expires DESC LIMIT 1)"], ['boxGen', 'SELECT * FROM master_deathbox_content_gen'], ['hubCustom', 'SELECT * FROM master_hubcustomize'], ['floorInfo', 'SELECT id, sname, stgid, stgpfx, name FROM master_floor'], ['freezer', 'SELECT * FROM master_freezer'], ['restroomLevels', 'SELECT * FROM master_prison'], ['bodies', 'SELECT id, gender FROM master_body'], ['gasmasks', 'SELECT id, gender FROM master_gasmask'], ['fortWhistle', 'SELECT * FROM master_fort_whistle'], ['hvnBossAreas', 'SELECT flrid, refareaid, freq FROM master_ref_boss_area_setting'], ['hvnBossKis', "SELECT areaid, kis FROM master_area_setting_unit WHERE stgid = 'S_HVN' AND unit = 'HEAVEN_BOSS'"]])) {
       try { AP[key] = all(sql); } catch (err) { AP[key] = []; console.warn(`${key} not available in this masters.db:`, err); }
     }
     // Stew (skill gacha) odds: the table id may be redirected through master_skillgacha.odds_id
@@ -3467,6 +3483,9 @@ const TABS = [ {
   id: 'research',
   label: 'Research'
 }, {
+  id: 'materials',
+  label: 'R&D Materials'
+}, {
   id: 'decals',
   label: 'Decals'
 }, {
@@ -3562,7 +3581,7 @@ function renderAll() {
   if (TABS.some(t => t.id === activeTab && t.when && !t.when())) activeTab = 'account';
   // All panels are built even when hidden so every tab always reflects the current SAVE. The Fighters tab holds two blocks and VIP also carries Free Cont.
   // one panel per tab; the markup comes from the block*() HTML builders
-  app.innerHTML = `\n    ${blockHealth()}\n    ${uiTabbarHtml()}\n    <div class="tabpanel" data-tab-panel="account" style="display:${activeTab === 'account' ? 'block' : 'none'}">${blockCurrency()}${blockRestroom()}</div>\n    <div class="tabpanel" data-tab-panel="fighters" style="display:${activeTab === 'fighters' ? 'block' : 'none'}">${blockCharacters()}${blockSkins()}</div>\n    <div class="tabpanel" data-tab-panel="research" style="display:${activeTab === 'research' ? 'block' : 'none'}">${blockBlueprints()}</div>\n    <div class="tabpanel" data-tab-panel="decals" style="display:${activeTab === 'decals' ? 'block' : 'none'}">${blockSkillDecals()}</div>\n    <div class="tabpanel" data-tab-panel="stews" style="display:${activeTab === 'stews' ? 'block' : 'none'}">${blockStews()}</div>\n    <div class="tabpanel" data-tab-panel="bags" style="display:${activeTab === 'bags' ? 'block' : 'none'}">${blockBags()}</div>\n    <div class="tabpanel" data-tab-panel="boxes" style="display:${activeTab === 'boxes' ? 'block' : 'none'}">${blockBoxes()}</div>\n    <div class="tabpanel" data-tab-panel="hub" style="display:${activeTab === 'hub' ? 'block' : 'none'}">${blockHub()}</div>\n    <div class="tabpanel" data-tab-panel="defense" style="display:${activeTab === 'defense' ? 'block' : 'none'}">${blockDefense()}</div>\n    <div class="tabpanel" data-tab-panel="photos" style="display:${activeTab === 'photos' ? 'block' : 'none'}">${blockPhotos()}</div>\n    <div class="tabpanel" data-tab-panel="graves" style="display:${activeTab === 'graves' ? 'block' : 'none'}">${blockGraves()}</div>\n    <div class="tabpanel" data-tab-panel="dates" style="display:${activeTab === 'dates' ? 'block' : 'none'}">${blockDates()}</div>\n    <div class="tabpanel" data-tab-panel="storage" style="display:${activeTab === 'storage' ? 'block' : 'none'}">${blockStorageBox()}</div>\n    <div class="tabpanel" data-tab-panel="rewards" style="display:${activeTab === 'rewards' ? 'block' : 'none'}">${blockRewardBox()}</div>\n    <div class="tabpanel" data-tab-panel="quests" style="display:${activeTab === 'quests' ? 'block' : 'none'}">${blockQuests()}</div>\n    <div class="tabpanel" data-tab-panel="rally" style="display:${activeTab === 'rally' ? 'block' : 'none'}">${blockRally()}</div>\n    <div class="tabpanel" data-tab-panel="location" style="display:${activeTab === 'location' ? 'block' : 'none'}">${blockLocation()}</div>\n    <div class="tabpanel" data-tab-panel="run" style="display:${activeTab === 'run' ? 'block' : 'none'}">${blockRun()}</div>\n    <div class="tabpanel" data-tab-panel="collection" style="display:${activeTab === 'collection' ? 'block' : 'none'}">${blockCollection()}</div>\n    <div class="tabpanel" data-tab-panel="jackals" style="display:${activeTab === 'jackals' ? 'block' : 'none'}">${blockJackals()}</div>\n    <div class="tabpanel" data-tab-panel="layouts" style="display:${activeTab === 'layouts' ? 'block' : 'none'}">${blockLayouts()}</div>\n    <div class="tabpanel" data-tab-panel="stats" style="display:${activeTab === 'stats' ? 'block' : 'none'}">${blockStats()}</div>\n    <div class="tabpanel" data-tab-panel="vip" style="display:${activeTab === 'vip' ? 'block' : 'none'}">${blockVip()}${blockFreeCont()}</div>\n    <div class="tabpanel" data-tab-panel="damage" style="display:${activeTab === 'damage' ? 'block' : 'none'}">${blockDamage()}</div>
+  app.innerHTML = `\n    ${blockHealth()}\n    ${uiTabbarHtml()}\n    <div class="tabpanel" data-tab-panel="account" style="display:${activeTab === 'account' ? 'block' : 'none'}">${blockCurrency()}${blockRestroom()}</div>\n    <div class="tabpanel" data-tab-panel="fighters" style="display:${activeTab === 'fighters' ? 'block' : 'none'}">${blockCharacters()}${blockSkins()}</div>\n    <div class="tabpanel" data-tab-panel="research" style="display:${activeTab === 'research' ? 'block' : 'none'}">${blockBlueprints()}</div>\n    <div class="tabpanel" data-tab-panel="materials" style="display:${activeTab === 'materials' ? 'block' : 'none'}">${blockRnd()}</div>\n    <div class="tabpanel" data-tab-panel="decals" style="display:${activeTab === 'decals' ? 'block' : 'none'}">${blockSkillDecals()}</div>\n    <div class="tabpanel" data-tab-panel="stews" style="display:${activeTab === 'stews' ? 'block' : 'none'}">${blockStews()}</div>\n    <div class="tabpanel" data-tab-panel="bags" style="display:${activeTab === 'bags' ? 'block' : 'none'}">${blockBags()}</div>\n    <div class="tabpanel" data-tab-panel="boxes" style="display:${activeTab === 'boxes' ? 'block' : 'none'}">${blockBoxes()}</div>\n    <div class="tabpanel" data-tab-panel="hub" style="display:${activeTab === 'hub' ? 'block' : 'none'}">${blockHub()}</div>\n    <div class="tabpanel" data-tab-panel="defense" style="display:${activeTab === 'defense' ? 'block' : 'none'}">${blockDefense()}</div>\n    <div class="tabpanel" data-tab-panel="photos" style="display:${activeTab === 'photos' ? 'block' : 'none'}">${blockPhotos()}</div>\n    <div class="tabpanel" data-tab-panel="graves" style="display:${activeTab === 'graves' ? 'block' : 'none'}">${blockGraves()}</div>\n    <div class="tabpanel" data-tab-panel="dates" style="display:${activeTab === 'dates' ? 'block' : 'none'}">${blockDates()}</div>\n    <div class="tabpanel" data-tab-panel="storage" style="display:${activeTab === 'storage' ? 'block' : 'none'}">${blockStorageBox()}</div>\n    <div class="tabpanel" data-tab-panel="rewards" style="display:${activeTab === 'rewards' ? 'block' : 'none'}">${blockRewardBox()}</div>\n    <div class="tabpanel" data-tab-panel="quests" style="display:${activeTab === 'quests' ? 'block' : 'none'}">${blockQuests()}</div>\n    <div class="tabpanel" data-tab-panel="rally" style="display:${activeTab === 'rally' ? 'block' : 'none'}">${blockRally()}</div>\n    <div class="tabpanel" data-tab-panel="location" style="display:${activeTab === 'location' ? 'block' : 'none'}">${blockLocation()}</div>\n    <div class="tabpanel" data-tab-panel="run" style="display:${activeTab === 'run' ? 'block' : 'none'}">${blockRun()}</div>\n    <div class="tabpanel" data-tab-panel="collection" style="display:${activeTab === 'collection' ? 'block' : 'none'}">${blockCollection()}</div>\n    <div class="tabpanel" data-tab-panel="jackals" style="display:${activeTab === 'jackals' ? 'block' : 'none'}">${blockJackals()}</div>\n    <div class="tabpanel" data-tab-panel="layouts" style="display:${activeTab === 'layouts' ? 'block' : 'none'}">${blockLayouts()}</div>\n    <div class="tabpanel" data-tab-panel="stats" style="display:${activeTab === 'stats' ? 'block' : 'none'}">${blockStats()}</div>\n    <div class="tabpanel" data-tab-panel="vip" style="display:${activeTab === 'vip' ? 'block' : 'none'}">${blockVip()}${blockFreeCont()}</div>\n    <div class="tabpanel" data-tab-panel="damage" style="display:${activeTab === 'damage' ? 'block' : 'none'}">${blockDamage()}</div>
     <div class="tabpanel" data-tab-panel="compare" style="display:${activeTab === 'compare' ? 'block' : 'none'}">${blockCompare()}</div>\n    <div class="tabpanel" data-tab-panel="raw" style="display:${activeTab === 'raw' ? 'block' : 'none'}">${blockRaw()}</div>\n    <div class="tabpanel" data-tab-panel="jdiff" style="display:${activeTab === 'jdiff' ? 'block' : 'none'}">${blockJd()}</div>\n  `;
   // attach listeners; the order is not significant, each wire* only touches its own tab's DOM
   wireHealth();
@@ -3570,6 +3589,7 @@ function renderAll() {
   wireRestroom();
   wireCharacters();
   wireBlueprints();
+  wireRnd();
   wireSkillDecals();
   wireStews();
   wireBags();
@@ -3625,6 +3645,7 @@ function renderAll() {
       if (activeTab === 'graves') renderGraves();
       if (activeTab === 'compare') renderCompare();
       if (activeTab === 'damage') renderDamage();
+      if (activeTab === 'materials') renderRnd();
       if (activeTab === 'raw') renderRaw();
       if (activeTab === 'jdiff') renderJd();
       uiTabChanged();
@@ -5347,23 +5368,39 @@ function isPsOnlyPart(ptid) {
 // researchFinishedCount(): number of FINISHED level entries in the research list. The game adds one to "Research done"
 // (playlog.base.total_research_cnt) for every level it finishes, so this is what the counter should have gained.
 function researchFinishedCount() { return arr(SAVE && SAVE.user_research).filter(r => r && r.research_type === 'FINISHED').length; }
+// the starting blueprints' parts, which come with the account and are never researched
+const researchInitialSet = () => new Set(arr(AP && AP.partresearch).filter(r => Number(r.is_initial) === 1).map(r => r.ptid));
+// researchDevelopedCount(): how many different parts have been developed (have a finished level), starting ones aside.
+// The game counts each in playlog.base.shop_enable_equip_kind when its first level is finished.
+function researchDevelopedCount() {
+  const init = researchInitialSet();
+  return new Set(arr(SAVE && SAVE.user_research).filter(r => r && r.research_type === 'FINISHED' && !init.has(r.ptid)).map(r => r.ptid)).size;
+}
+// researchCountsNow(): the snapshot to take before a research edit and hand to adjustResearchDone() afterwards.
+const researchCountsNow = () => ({ levels: researchFinishedCount(), parts: researchDevelopedCount() });
 // researchDoneExpected(): what "Research done" would be if every finished level in the list had been researched in play.
 // The starting blueprints come with the account (never researched), so their levels are left out. In saves the game wrote
 // itself the counter sits within a few of this number; research written by tools leaves it far below.
 function researchDoneExpected() {
-  const init = new Set(arr(AP && AP.partresearch).filter(r => Number(r.is_initial) === 1).map(r => r.ptid));
+  const init = researchInitialSet();
   return arr(SAVE && SAVE.user_research).filter(r => r && r.research_type === 'FINISHED' && !init.has(r.ptid)).length;
 }
-// adjustResearchDone(before): after a research edit, add the finished levels it created to "Research done". Same idea as
+// adjustResearchDone(before): after a research edit, add the finished levels it created to "Research done" and the parts
+// it developed to the developed-parts counter (before is a researchCountsNow() snapshot). Same idea as
 // adjustStampFromResearch: move the save's own figure by exactly what the edit added, instead of recomputing it, because
 // the counter in played saves is not a clean function of the list (research done by tools or in older versions is not in it).
-// Removing research never lowers it (the game only counts up). Returns how many were added; a save without the counter is left alone.
+// Removing research never lowers them (the game only counts up). Returns how many levels were added to "Research done";
+// a save without one of the counters doesn't gain it.
 function adjustResearchDone(before) {
-  const gained = researchFinishedCount() - before;
+  const now = researchCountsNow();
   const base = SAVE && SAVE.playlog && SAVE.playlog[0] && SAVE.playlog[0].base;
-  if (gained <= 0 || !base || !('total_research_cnt' in base)) return 0;
-  base.total_research_cnt = (Number(base.total_research_cnt) || 0) + gained;
-  return gained;
+  const add = (key, n) => {
+    if (n <= 0 || !base || !(key in base)) return 0;
+    base[key] = (Number(base[key]) || 0) + n;
+    return n;
+  };
+  add('shop_enable_equip_kind', now.parts - before.parts);
+  return add('total_research_cnt', now.levels - before.levels);
 }
 // isResearchBulkAllowed(ptid): gate used by "Max all" / "+5 all". Normal allowed parts always pass;
 // PS-only parts pass only when the checkbox is ticked, they are researchable, not blocklisted, and have a blueprint.
@@ -5599,6 +5636,29 @@ function normalizeResearchMarkers(research, found, skip) {
   return changed;
 }
 
+// ==== Writing research entries ====
+// the two starter weapons: their level-2 entry has no predecessor (see normalizeResearchMarkers)
+const STARTER_PTIDS = new Set([ 'PT_ARM_WP005_001', 'PT_ARM_WP006_001' ]);
+// researchEntry(): a FINISHED entry as the game writes it. Level 1 points back to the previous part of the upgrade
+// chain at its max, later levels to the level below; top marks the part's highest one.
+function researchEntry(ptid, lvl, top) {
+  let bp = ptid, bl = lvl - 1;
+  if (lvl === 1) { bp = prevPtid(ptid); bl = bp ? maxPartLevel(PT_INDEX[bp]) : 0; }
+  else if (lvl === 2 && STARTER_PTIDS.has(ptid)) { bp = ''; bl = 0; }
+  return { ptid, lvl, research_type: 'FINISHED', receive_type: top ? 'CHARGE' : 'FINISHED', is_announced: 1, is_checked: 1, before_ptid: bp, before_lvl: bl };
+}
+// researchFinishStep(): finish one more level of a part, leaving its earlier FINISHED entries as they are. The part's
+// next-step / blueprint entries go; run normalizeResearchMarkers() afterwards for the new ones.
+function researchFinishStep(research, ptid, lvl) {
+  for (let i = research.length - 1; i >= 0; i--) {
+    const r = research[i];
+    if (r.ptid !== ptid) continue;
+    if (r.research_type !== 'FINISHED') research.splice(i, 1);
+    else if (r.receive_type === 'CHARGE') r.receive_type = 'FINISHED';
+  }
+  research.push(researchEntry(ptid, lvl, true));
+}
+
 // ==== Research tab (wireBlueprints) ====
 // wireBlueprints(): builds and wires the whole Research / Blueprints tab against SAVE.user_research.
 // All edits mutate SAVE.user_research directly (shipped on download). Inner helpers:
@@ -5624,8 +5684,6 @@ function wireBlueprints() {
   function isUnlocked(ptid) {
     return !!entryFor(ptid);
   }
-  // the two starter weapons: their level-2 entry has no predecessor (see normalizeResearchMarkers)
-  const STARTER_PTIDS = new Set([ 'PT_ARM_WP005_001', 'PT_ARM_WP006_001' ]);
   // blueprints every new game starts with (master_part_research.is_initial)
   const INITIAL_PTIDS = new Set((AP.partresearch || []).filter(r => Number(r.is_initial) === 1).map(r => r.ptid));
   if (!INITIAL_PTIDS.size) for (const id of STARTER_PTIDS) INITIAL_PTIDS.add(id);
@@ -5638,36 +5696,11 @@ function wireBlueprints() {
     }
   }
   // writeLadder(ptid, lvl): rewrite the part's research as FINISHED entries 1..lvl (clamped to the part's max).
-  // Level 1 chains back to the previous part in the upgrade chain at its max level.
   function writeLadder(ptid, lvl) {
     removeEntry(ptid);
     const rec = PT_INDEX[ptid];
     const top = Math.max(1, Math.min(lvl || 1, maxPartLevel(rec) || 1));
-    const prev = prevPtid(ptid);
-    const prevTop = prev ? maxPartLevel(PT_INDEX[prev]) : 0;
-    for (let l = 1; l <= top; l++) {
-      let bp, bl;
-      if (l === 1) {
-        bp = prev;
-        bl = prev ? prevTop : 0;
-      } else if (l === 2 && STARTER_PTIDS.has(ptid)) {
-        bp = '';
-        bl = 0;
-      } else {
-        bp = ptid;
-        bl = l - 1;
-      }
-      research.push({
-        ptid: ptid,
-        lvl: l,
-        research_type: 'FINISHED',
-        receive_type: l === top ? 'CHARGE' : 'FINISHED',
-        is_announced: 1,
-        is_checked: 1,
-        before_ptid: bp,
-        before_lvl: bl
-      });
-    }
+    for (let l = 1; l <= top; l++) research.push(researchEntry(ptid, l, l === top));
   }
   // addEntry(ptid): ensure the part is at least developed at level 1 (no-op if already developed)
   function addEntry(ptid) {
@@ -5740,7 +5773,7 @@ function wireBlueprints() {
         const e = entryFor(p.id);
         const maxLvl = maxPartLevel(p);
         const dispMax = maxDisplayLevel(p);
-        return `<div class="listRow">\n                  <input type="checkbox" data-bp="${p.id}" ${unlocked ? 'checked' : ''}>\n                  <div class="name">${partIcon(p.id, 30)}${escapeHtml(p.name)} ${p.is_limitbreak ? '<span class="badge lb">Uncap · in-game +' + dispMax + '</span>' : `<span class="badge">in-game +${dispMax}</span>`} ${!unlocked && researchKnownState(research, p.id) ? `<span class="badge" style="border-color:var(--accent);" title="The game has this blueprint: ${researchKnownState(research, p.id) === 'known' ? 'analysed, waiting for R&amp;D' : 'picked up but not analysed yet'}. Ticking it develops it (+0); unticking it again puts it back to this.">${RESEARCH_KNOWN_LABEL[researchKnownState(research, p.id)]}</span>` : ''} ${isPsOnlyPart(p.id) ? '<span class="badge" title="PlayStation-only; a PC game needs to be modded to have it">PS only</span>' : ''} ${armorSkinCapable(p) ? (armorSkinUnlocked(research, p.id) ? '<span class="badge" title="Researched to +4 or more, so the game offers it as an Armor Skin">skin unlocked</span>' : '<span class="badge" style="opacity:.55;" title="Researching this to +4 unlocks it as an Armor Skin">skin at +4</span>') : ''} ${hasNoBlueprint(p.id) ? '<span class="badge" style="background:var(--accent); color:#fff;">(THIS HAS NO BLUEPRINT)</span>' : ''}</div>\n                  ${unlocked ? `<span style="font-size:11px; color:var(--text-dim);">+</span><input type="number" class="bp-level" data-bp-level="${p.id}" min="${minDisplayLevel(p)}" max="${dispMax}" value="${displayFromRaw(p, e ? e.lvl : 1)}" style="width:60px;" title="In-game level, +${minDisplayLevel(p)} to +${dispMax}">` : ''}\n                  <div class="id">${p.id}</div>\n                </div>`;
+        return `<div class="listRow">\n                  <input type="checkbox" data-bp="${p.id}" ${unlocked ? 'checked' : ''}>\n                  <div class="name">${partIcon(p.id, 30)}${escapeHtml(p.name)} ${p.is_limitbreak ? '<span class="badge lb">Uncap · in-game +' + dispMax + '</span>' : `<span class="badge">in-game +${dispMax}</span>`} ${!unlocked && researchKnownState(research, p.id) ? `<span class="badge" style="border-color:var(--accent);" title="The game has this blueprint: ${researchKnownState(research, p.id) === 'known' ? 'analysed, waiting for R&amp;D' : 'picked up but not analysed yet'}. Ticking it develops it (+0); unticking it again puts it back to this.">${RESEARCH_KNOWN_LABEL[researchKnownState(research, p.id)]}</span>` : ''} ${isPsOnlyPart(p.id) ? '<span class="badge" title="PlayStation-only; a PC game needs to be modded to have it">PS only</span>' : ''} ${armorSkinCapable(p) ? (armorSkinUnlocked(research, p.id) ? '<span class="badge" title="Researched to +4 or more, so the game offers it as an Armor Skin">skin unlocked</span>' : '<span class="badge" style="opacity:.55;" title="Researching this to +4 unlocks it as an Armor Skin">skin at +4</span>') : ''} ${hasNoBlueprint(p.id) ? '<span class="badge" style="background:var(--accent); color:#fff;">(THIS HAS NO BLUEPRINT)</span>' : ''}</div>\n                  ${unlocked ? `<span style="font-size:11px; color:var(--text-dim);">+</span><input type="number" class="bp-level" data-bp-level="${p.id}" min="${minDisplayLevel(p)}" max="${dispMax}" value="${displayFromRaw(p, e ? e.lvl : 1)}" style="width:60px;" title="In-game level, +${minDisplayLevel(p)} to +${dispMax}">` : ''}\n                  ${rndResearchPin(p.id, !!e && e.lvl >= maxLvl)}<div class="id">${p.id}</div>\n                </div>`;
       }).join('')}\n            </div>\n          </div>`).join('');
     }
     document.getElementById('bp-slot-content').innerHTML = renderSlotGroup(researchSubTab);
@@ -5751,11 +5784,12 @@ function wireBlueprints() {
         renderList(document.getElementById('bp-filter').value);
       });
     });
+    wireResearchPins(() => renderList(document.getElementById('bp-filter').value));
     document.querySelectorAll('[data-bp]').forEach(cb => {
       cb.addEventListener('change', () => {
         // research feeds the Stamp Rally totals, so snapshot them first and let adjustStampFromResearch apply the difference
         const before = stampTotalsNow();
-        const doneBefore = researchFinishedCount();
+        const doneBefore = researchCountsNow();
         setUnlocked(cb.dataset.bp, cb.checked);
         adjustStampFromResearch(before);
         adjustResearchDone(doneBefore);
@@ -5773,7 +5807,7 @@ function wireBlueprints() {
         if (v < lo) toast(`Clamped to this part's lowest level (+${lo})`);
         v = Math.max(lo, Math.min(hi, v));
         const before = stampTotalsNow();
-        const doneBefore = researchFinishedCount();
+        const doneBefore = researchCountsNow();
         const err = setLevel(inp.dataset.bpLevel, rawFromDisplay(rec, v));
         if (err) toast(err, true);
         // re-render so the "next level" markers and research stamps follow
@@ -5797,7 +5831,7 @@ function wireBlueprints() {
     const shown = blueprintableParts().filter(p => (!filter || norm(p.name).includes(norm(filter))) && partSlotLabel(p) === researchSubTab);
     const parts = shown.filter(p => isResearchBulkAllowed(p.id));
     const before = stampTotalsNow();
-    const doneBefore = researchFinishedCount();
+    const doneBefore = researchCountsNow();
     const done = new Set;
     for (const p of parts) {
       for (const id of chainOf(p.id)) {
@@ -5833,7 +5867,7 @@ function wireBlueprints() {
     }
     let changed = 0, alreadyAbove = 0;
     const before = stampTotalsNow();
-    const doneBefore = researchFinishedCount();
+    const doneBefore = researchCountsNow();
     for (const [id, target] of targets) {
       const cur = entryFor(id) ? entryFor(id).lvl : 0;
       if (cur > target) { alreadyAbove++; continue; }
@@ -5848,7 +5882,7 @@ function wireBlueprints() {
   // Remove all: wipe research, then restore the starting blueprints at level 1
   document.getElementById('bp-remove-all').addEventListener('click', () => {
     const before = stampTotalsNow();
-    const doneBefore = researchFinishedCount();
+    const doneBefore = researchCountsNow();
     // emptied in place (not reassigned) because `research` is the SAVE.user_research array itself
     research.length = 0;
     // every new game starts with these researched; keep them at their first level
@@ -10656,28 +10690,27 @@ function tdmBlueprintItemIds() {
 }
 
 // ==== Storage deposits ====
+// One item (material, blueprint, ...) as a new instance in the given empty slot.
+function storagePutItem(slotIdx, itemId, suffix) {
+  const eitemid = 'edit-' + Math.random().toString(16).slice(2) + Date.now().toString(16) + (suffix || '');
+  SAVE.cl.items.push({ eitemid, itemId, gettime: Math.floor(Date.now() / 1e3) });
+  SAVE.cl.slots[slotIdx] = { slot: slotIdx, eptid: '-1', emsrid: '-1', ebstid: '-1', eitemid };
+}
+// The same for a mushroom; cooked only for a roastable one.
+function storagePutMushroom(slotIdx, msrid, cooked, suffix) {
+  const emsrid = 'edit-' + Math.random().toString(16).slice(2) + Date.now().toString(16) + (suffix || '');
+  SAVE.cl.msrs.push({ emsrid, msrid, gettime: Math.floor(Date.now() / 1e3), eefcid: '', tefcid: '', state: cooked ? 1 : 0, cooked: !!cooked });
+  SAVE.cl.slots[slotIdx] = { slot: slotIdx, eptid: '-1', emsrid, ebstid: '-1', eitemid: '-1' };
+}
 // Put blueprint items into free slots (stops when full); returns how many were added.
 // New instances get an 'edit-' prefixed random id so they are distinguishable from game ids and can't collide
 // with an existing one (random + timestamp + counter).
 function depositBlueprintIds(itemIds) {
-  const cl = SAVE.cl;
   let added = 0;
   for (const itemId of itemIds) {
     const emptyIdx = storageFreeSlotIndex();
     if (emptyIdx < 0) break;
-    const eitemid = 'edit-' + Math.random().toString(16).slice(2) + Date.now().toString(16) + added;
-    cl.items.push({
-      eitemid: eitemid,
-      itemId: itemId,
-      gettime: Math.floor(Date.now() / 1e3)
-    });
-    cl.slots[emptyIdx] = {
-      slot: emptyIdx,
-      eptid: '-1',
-      emsrid: '-1',
-      ebstid: '-1',
-      eitemid: eitemid
-    };
+    storagePutItem(emptyIdx, itemId, added);
     added++;
   }
   return added;
@@ -10750,23 +10783,7 @@ function depositToStorage(rec) {
       }
       // uncookable mushrooms are deposited raw so the save never holds a cooked state the game doesn't allow
       const actuallyCooked = cooked && !!rec.enable_roast;
-      const emsrid = 'edit-' + Math.random().toString(16).slice(2) + Date.now().toString(16) + n;
-      cl.msrs.push({
-        emsrid: emsrid,
-        msrid: rec.id,
-        gettime: Math.floor(Date.now() / 1e3),
-        eefcid: '',
-        tefcid: '',
-        state: actuallyCooked ? 1 : 0,
-        cooked: actuallyCooked
-      });
-      cl.slots[emptyIdx] = {
-        slot: emptyIdx,
-        eptid: '-1',
-        emsrid: emsrid,
-        ebstid: '-1',
-        eitemid: '-1'
-      };
+      storagePutMushroom(emptyIdx, rec.id, actuallyCooked, n);
     } else if (sbCategory === 'bst') {
       const cooked = !!(document.getElementById('sb-add-cooked') || {}).checked;
       const ebstid = 'edit-' + Math.random().toString(16).slice(2) + Date.now().toString(16) + n;
@@ -10786,19 +10803,7 @@ function depositToStorage(rec) {
         eitemid: '-1'
       };
     } else {
-      const eitemid = 'edit-' + Math.random().toString(16).slice(2) + Date.now().toString(16) + n;
-      cl.items.push({
-        eitemid: eitemid,
-        itemId: rec.id,
-        gettime: Math.floor(Date.now() / 1e3)
-      });
-      cl.slots[emptyIdx] = {
-        slot: emptyIdx,
-        eptid: '-1',
-        emsrid: '-1',
-        ebstid: '-1',
-        eitemid: eitemid
-      };
+      storagePutItem(emptyIdx, rec.id, n);
     }
     deposited++;
   }
@@ -10840,13 +10845,13 @@ const PRESENT_TYPES = [ {
 // Currently selected reward type in the Reward Box add form.
 let rbType = 'MONEY';
 
-// HTML for the Reward Box tab. The game blocks leaving the Waiting Room once the box reaches PRESENT_BOX_LIMIT (default 50) items,
+// HTML for the Reward Box tab. The game blocks leaving the Waiting Room while the box holds more than PRESENT_BOX_LIMIT (default 50) entries,
 // so the limit is read from masters.db and a warning is shown instead of letting users silently lock themselves in.
 function blockRewardBox() {
   const presents = SAVE.presents;
   const n = presents.length;
   const lim = constIntOf('PRESENT_BOX_LIMIT', 50) || 50;   // masters.db master_const_int
-  const warn = n >= lim ? `<div class="warnNote">${n} items -- at ${lim}+ the game blocks leaving the Waiting Room for the tower or raiding until this drops below ${lim}.</div>` : '';
+  const warn = n > lim ? `<div class="warnNote">${n} items -- with more than ${lim} the game blocks leaving the Waiting Room for the tower or raiding until this is back to ${lim}.</div>` : '';
   const capNote = n > 999 ? '<div class="warnNote">Over 999 -- the in-game display caps at "999+"; there\'s no real storage limit, just a display cap.</div>' : '';
   return `<section class="block">\n    <div class="block-head"><div><div class="eyebrow">Mailbox</div><h2>Reward Box</h2></div></div>\n    <div class="block-body">\n      ${warn}${capNote}\n      <div class="eyebrow" style="margin-bottom:6px;">Add a reward</div>\n      <div class="grid" style="margin-bottom:8px;">\n        <div class="field"><label>Type</label><select id="rb-type" style="width:100%; background:var(--bg); border:1px solid var(--panel-border); color:var(--text); padding:7px 8px; font-family:var(--mono);">\n          ${PRESENT_TYPES.map(t => `<option value="${t.id}" ${t.id === rbType ? 'selected' : ''}>${t.label}</option>`).join('')}\n        </select></div>\n      </div>\n      <div id="rb-add-form"></div>\n      <div class="toolbar" style="margin-top:10px;"><button class="subtle" id="rb-clear">Clear all</button><div class="count">${n} items</div></div>\n      <div class="listBlock" id="rb-list">\n        ${presents.map((p, i) => rewardRow(p, i)).join('') || '<div style="padding:10px; color:var(--text-faint); font-size:12px;">Empty.</div>'}\n      </div>\n    </div>\n  </section>`;
 }
@@ -16252,7 +16257,7 @@ function uiLsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { 
 // Tab groups (the five top-level sections) and which tab ids belong to each; tabs not listed fall into "tools".
 const TAB_GROUPS = [
   { id: 'account', label: 'Account', tabs: [ 'account', 'vip', 'dates', 'stats', 'hub', 'rally' ] },
-  { id: 'items', label: 'Items', tabs: [ 'storage', 'rewards', 'bags', 'boxes', 'decals', 'stews', 'research', 'collection' ] },
+  { id: 'items', label: 'Items', tabs: [ 'storage', 'rewards', 'bags', 'boxes', 'decals', 'stews', 'research', 'materials', 'collection' ] },
   { id: 'fighters', label: 'Fighters', tabs: [ 'fighters', 'layouts', 'defense', 'quests', 'graves' ] },
   { id: 'run', label: 'Run & Floors', tabs: [ 'location', 'run', 'jackals' ] },
   { id: 'tools', label: 'Tools', tabs: [ 'damage', 'photos', 'compare', 'raw', 'jdiff' ] }
@@ -16307,6 +16312,7 @@ const UI_KEYWORDS = {
   fighters: 'fighter freezer grade level limit break stats hp str dex vit stm luk gas mask class model gear inventory parts weapons armor skins hanger name delete recover add max all',
   layouts: 'layout loadout build preset decal equip',
   research: 'research blueprint blueprints parts weapons armor level chokufunsha funshot',
+  materials: 'r&d rnd research materials material cost needed missing shopping list farm chokufunsha splithium metal mushroom pin spare surplus maker ready',
   decals: 'decal decals skill stock slots',
   stews: 'stew stews rarity seed queue cook',
   bags: 'mystery bag lost bag bags',
@@ -23084,6 +23090,961 @@ function dmgReplaceArm(hand, oldP, newP) {
   const q = DMG.spec.quick[hand], i = q.indexOf(oldP);
   if (i >= 0) q[i] = newP;
   DMG.spec.arms[hand] = newP;
+}
+// ==== R&D costs (Items > R&D Materials) ====
+// What the Choku-Funsha R&D screen charges per research level, and what is still needed to finish research.
+// The formulas are the game's own (docs/rnd-costs.md). No page code here, and nothing here writes to the save.
+//
+// "Level" here is always the raw level stored in user_research (1 = developing the part), not the in-game +n.
+
+// rndTimes100(): the master table's decimals reach the game's formulas as integers 100 times as large, rounded to the
+// nearest (1.14 gives 114, not 113). Checked against the in-game R&D screen (docs/rnd-costs.md, "Times 100").
+function rndTimes100(v) { return Math.round((Number(v) || 0) * 100); }
+
+// rndMaterialCount(): how many of material i (1-5) a master_part_research row asks for to reach raw level lvl.
+// Native GetPartResearchItemNum: add_lv is the level the extra starts from, then it grows every level.
+function rndMaterialCount(row, i, lvl) {
+  if (lvl <= 1) return Math.trunc(rndTimes100(row[`craft_mate${i}_num`]) / 100);
+  const base = rndTimes100(row[`lvup_mate${i}_num`]), from = Number(row[`lvup_mate${i}_add_lv`]) || 0;
+  if (lvl < from) return Math.trunc(base / 100);
+  return Math.trunc((base + (lvl - from) * rndTimes100(row[`lvup_mate${i}_add_num`])) / 100);
+}
+
+// rndMaterials(): [[material id, count], ...] for one level of a row; materials that come to 0 are left off, as in game.
+function rndMaterials(row, lvl) {
+  const out = [];
+  for (let i = 1; i <= 5; i++) {
+    const id = row[`mate${i}_id`];
+    if (!id) continue;
+    const n = rndMaterialCount(row, i, lvl);
+    if (n > 0) out.push([ id, n ]);
+  }
+  return out;
+}
+
+// rndSpirit(): SPLithium to reach raw level lvl. Native GetPartResearchSpiritNum: the level-up price compounds, in
+// 64-bit integer fixed point, so it is done in BigInt the same way (a float power drifts).
+function rndSpirit(row, lvl) {
+  if (lvl <= 1) return Number(row.craft_spirit) || 0;
+  const base = BigInt(Math.trunc(Number(row.lvup_spirit) || 0)), c = BigInt(rndTimes100(row.lvup_spirit_c)), H = BigInt(100);
+  if (lvl === 2) return Number(base * c / H);
+  const steps = lvl - 2;
+  let p = c;
+  for (let i = 0; i < steps; i++) { p *= c; if (i >= 5) p /= H; }
+  for (let i = steps; i < 5; i++) p *= H;
+  return Number(base * p / BigInt('1000000000000'));
+}
+
+// ---- which parts and levels count ----
+// scope values, in the order the tab offers them
+const RND_SCOPES = [ [ 'next', 'Next step only' ], [ 'known', 'Known parts' ], [ 'chains', 'Known chains' ], [ 'all', 'Everything' ], [ 'pins', 'Pinned parts' ] ];
+
+// master_part_research by ptid, rebuilt when another masters.db is loaded.
+let RND_ROWS = null, RND_ROWS_FOR = null;
+function rndRow(ptid) {
+  if (RND_ROWS_FOR !== AP) { RND_ROWS = new Map(arr(AP.partresearch).map(r => [ r.ptid, r ])); RND_ROWS_FOR = AP; }
+  return RND_ROWS.get(ptid) || null;
+}
+
+// rndPartAllowed(): the same parts the Research tab's bulk buttons allow; PS-only ones on request.
+function rndPartAllowed(ptid, includePs) {
+  if (!PT_INDEX[ptid] || !rndRow(ptid)) return false;
+  if (isResearchAllowed(ptid)) return true;
+  return !!includePs && isPsOnlyPart(ptid) && !RESEARCH_BLOCKLIST.has(ptid) && !hasNoBlueprint(ptid);
+}
+
+// rndChain(): the whole upgrade chain of a part, first tier first (like chainOf, but without scanning every part).
+function rndChain(ptid) {
+  let root = ptid, guard = 0;
+  while (guard++ < 50 && prevPtid(root)) root = prevPtid(root);
+  const out = [ root ];
+  guard = 0;
+  while (guard++ < 50) {
+    const next = (PT_INDEX[out[out.length - 1]] || {}).nextptid;
+    if (!next || !PT_INDEX[next]) break;
+    out.push(next);
+  }
+  return out;
+}
+
+// the part's maker (master_part.drcat), for the Maker filter
+const RND_MAKERS = [ [ 'DRCAT_HOMECENTER', 'D.O.D. ARMS' ], [ 'DRCAT_MILITARY', 'War Ensemble' ], [ 'DRCAT_FANTASY', 'Candle Wolf' ], [ 'DRCAT_SPORT', 'M.I.L.K.' ] ];
+const RND_KINDS = [ 'Weapon', 'Head', 'Chest (TOPS)', 'Pants (BTM)' ];
+// rndPartMatches(): the Part and Maker filters; an empty one lets everything through.
+function rndPartMatches(ptid, opt) {
+  const p = PT_INDEX[ptid];
+  return (!opt.kind || partSlotLabel(p) === opt.kind) && (!opt.maker || p.drcat === opt.maker);
+}
+
+// rndState(): what the save's research list says. top: ptid -> highest FINISHED level; entries: ptid -> its entries.
+function rndState(research) {
+  const top = new Map(), entries = new Map();
+  for (const r of arr(research)) {
+    if (!r || !r.ptid) continue;
+    (entries.get(r.ptid) || entries.set(r.ptid, []).get(r.ptid)).push(r);
+    if (r.research_type === 'FINISHED' && Number(r.lvl) > (top.get(r.ptid) || 0)) top.set(r.ptid, Number(r.lvl));
+  }
+  return { top, entries };
+}
+
+// rndNextLevel(): the level the R&D screen offers for a part now (its LEVELUP / REMODEL / blueprint entry), or 0.
+function rndNextLevel(state, ptid) {
+  const top = state.top.get(ptid) || 0, max = maxPartLevel(PT_INDEX[ptid]) || 1;
+  for (const r of state.entries.get(ptid) || []) {
+    if (r.research_type === 'FINISHED') continue;
+    const l = Number(r.lvl) || 1;
+    if (l > top && l <= max) return l;
+  }
+  return 0;
+}
+
+const rndLevelsFrom = (top, to) => { const out = []; for (let l = top + 1; l <= to; l++) out.push(l); return out; };
+
+/**
+ * The parts and levels a scope counts.
+ * @param {object} opt { scope, uncap, unrevealed, ps, pins, kind, maker }: pins is { ptid: target raw level } for the
+ *   'pins' scope, which ignores every other switch and filter; kind and maker are rndPartMatches() filters.
+ * @returns {Array<{ptid:string, levels:number[], unrevealed:boolean}>} only parts with at least one level left.
+ */
+function rndParts(research, opt) {
+  const state = rndState(research), want = new Map();
+  const unrevealed = ptid => researchKnownState(research, ptid) === 'unrevealed';
+  const put = (ptid, levels) => {
+    if (!levels.length || !rndPartAllowed(ptid, opt.ps)) return;
+    if (!opt.uncap && PT_INDEX[ptid].is_limitbreak) return;
+    if (!opt.unrevealed && unrevealed(ptid)) return;
+    if (!rndPartMatches(ptid, opt)) return;
+    want.set(ptid, levels);
+  };
+  const toMax = ptid => put(ptid, rndLevelsFrom(state.top.get(ptid) || 0, maxPartLevel(PT_INDEX[ptid]) || 1));
+  const known = [ ...state.entries.keys() ].filter(id => PT_INDEX[id] && (opt.unrevealed || !unrevealed(id)));
+  if (opt.scope === 'next') {
+    for (const id of known) { const l = rndNextLevel(state, id); if (l) put(id, [ l ]); }
+  } else if (opt.scope === 'known') {
+    known.forEach(toMax);
+  } else if (opt.scope === 'all') {
+    arr(AP.partresearch).map(r => r.ptid).filter(id => PT_INDEX[id]).forEach(toMax);
+  } else if (opt.scope === 'pins') {
+    // a pinned part needs every earlier tier of its chain maxed first
+    const target = new Map();
+    const raise = (id, l) => target.set(id, Math.max(target.get(id) || 0, l));
+    for (const [ id, to ] of Object.entries(opt.pins || {})) {
+      if (!PT_INDEX[id]) continue;
+      const chain = rndChain(id);
+      for (const before of chain.slice(0, chain.indexOf(id))) raise(before, maxPartLevel(PT_INDEX[before]) || 1);
+      raise(id, Math.min(Number(to) || 1, maxPartLevel(PT_INDEX[id]) || 1));
+    }
+    // pins are explicit, so the Uncap and unrevealed switches don't hide them
+    for (const [ id, to ] of target) {
+      const levels = rndLevelsFrom(state.top.get(id) || 0, to);
+      if (levels.length && rndPartAllowed(id, true)) want.set(id, levels);
+    }
+  } else {
+    const seen = new Set();
+    for (const id of known) for (const c of rndChain(id)) if (!seen.has(c)) { seen.add(c); toMax(c); }
+  }
+  return [ ...want ].map(([ ptid, levels ]) => ({ ptid, levels, unrevealed: unrevealed(ptid) }));
+}
+
+/**
+ * Materials and SPLithium for the parts of rndParts().
+ * @returns {{materials: Map<string, {id, need, normal, uncap, users: Array<{ptid, total, levels: number[][]}>}>,
+ *            parts: number, levels: number, units: number, spirit: number}}  users.levels holds [raw level, count].
+ */
+function rndTotals(parts) {
+  const materials = new Map();
+  let levels = 0, units = 0, spirit = 0;
+  for (const p of parts) {
+    const row = rndRow(p.ptid), uncap = !!PT_INDEX[p.ptid].is_limitbreak, mine = new Map();
+    for (const l of p.levels) {
+      levels++;
+      spirit += rndSpirit(row, l);
+      for (const [ id, n ] of rndMaterials(row, l)) {
+        let m = materials.get(id);
+        if (!m) materials.set(id, m = { id, need: 0, normal: 0, uncap: 0, users: [] });
+        m.need += n; m[uncap ? 'uncap' : 'normal'] += n; units += n;
+        let u = mine.get(id);
+        if (!u) { mine.set(id, u = { ptid: p.ptid, total: 0, levels: [], spirit: 0 }); m.users.push(u); }
+        u.total += n; u.levels.push([ l, n ]);
+      }
+    }
+    // SPLithium is the price of the part's counted levels as a whole, not of one material
+    const price = p.levels.reduce((a, l) => a + rndSpirit(row, l), 0);
+    for (const u of mine.values()) u.spirit = price;
+  }
+  return { materials, parts: parts.length, levels, units, spirit };
+}
+
+// rndPlayedFighter(): the fighter being played (state USE; the editor's crntcid when none is).
+function rndPlayedFighter() {
+  const chrs = arr(SAVE && SAVE.soul && SAVE.soul.chrs);
+  return chrs.find(c => c && c.state === 'USE') || chrs.find(c => c && c.cid === SAVE.soul.crntcid) || null;
+}
+
+/**
+ * Where the account's materials and mushrooms are. The R&D screen counts storage + bag (the Storage Box and the played
+ * fighter's Death Bag); others (other fighters' bags) and reward (the Reward Box) are only for information.
+ * Grilled mushrooms don't count.
+ * @returns {{storage: Map, bag: Map, others: Map, reward: Map}} id -> count
+ */
+function rndOnHand() {
+  const out = { storage: new Map(), bag: new Map(), others: new Map(), reward: new Map() };
+  const add = (m, id, n = 1) => { if (id) m.set(id, (m.get(id) || 0) + n); };
+  const cl = SAVE.cl || {};
+  const items = new Map(arr(cl.items).map(p => [ p.eitemid, p ])), msrs = new Map(arr(cl.msrs).map(p => [ p.emsrid, p ]));
+  for (const s of arr(cl.slots)) {
+    const it = items.get(s.eitemid), ms = msrs.get(s.emsrid);
+    if (it) add(out.storage, it.itemId);
+    if (ms && !Number(ms.cooked)) add(out.storage, ms.msrid);
+  }
+  const played = rndPlayedFighter();
+  for (const c of arr(SAVE.soul && SAVE.soul.chrs)) {
+    if (!c || c.state === 'DUMMY') continue;
+    const to = c === played ? out.bag : out.others;
+    for (const i of arr(c.psitems)) add(to, i.itemId);
+    for (const i of arr(c.psmsrs)) if (!Number(i.cooked)) add(to, i.msrid);
+  }
+  for (const p of arr(SAVE.presents)) if (p && /^ITTP_|MUSHROOM|^MSR/.test(String(p.type))) add(out.reward, p.val0, Number(p.num) || 1);
+  return out;
+}
+
+// rndHave(): what the R&D screen would count for one material.
+function rndHave(onHand, id) { return (onHand.storage.get(id) || 0) + (onHand.bag.get(id) || 0); }
+
+// rndNextSteps(): the next research step of every part the options allow (unrevealed blueprints can't be researched),
+// each with what it is short of on its own. short: [[material id, how many more], ...].
+function rndNextSteps(research, opt, onHand) {
+  return rndParts(research, Object.assign({}, opt, { scope: 'next' })).filter(p => !p.unrevealed).map(p => {
+    const row = rndRow(p.ptid), lvl = p.levels[0], materials = rndMaterials(row, lvl);
+    const short = materials.map(([ id, n ]) => [ id, n - rndHave(onHand, id) ]).filter(x => x[1] > 0);
+    return { ptid: p.ptid, lvl, materials, spirit: rndSpirit(row, lvl), short, shortUnits: short.reduce((a, x) => a + x[1], 0) };
+  });
+}
+
+// rndReadyNow(): the next research steps whose materials are all on hand (each checked on its own, not added up).
+function rndReadyNow(research, opt, onHand) { return rndNextSteps(research, opt, onHand).filter(s => !s.shortUnits); }
+
+/**
+ * Hands out what is on hand to a list of steps, first come first served: an earlier step claims what it can even when
+ * it ends up short.
+ * @param {Array<{materials: Array}>} steps  materials: [[id, count], ...]
+ * @returns {Array<{short: Array, shortUnits: number}>} in the same order
+ */
+function rndAllocate(steps, onHand) {
+  const left = new Map();
+  const have = id => left.has(id) ? left.get(id) : rndHave(onHand, id);
+  return steps.map(s => {
+    const short = [];
+    for (const [ id, n ] of s.materials) {
+      const take = Math.min(n, have(id));
+      left.set(id, have(id) - take);
+      if (take < n) short.push([ id, n - take ]);
+    }
+    return { short, shortUnits: short.reduce((a, x) => a + x[1], 0) };
+  });
+}
+
+// rndSum(): the materials and SPLithium of several steps added together.
+function rndSum(steps) {
+  const m = new Map();
+  let spirit = 0;
+  for (const s of steps) { spirit += s.spirit; for (const [ id, n ] of s.materials) m.set(id, (m.get(id) || 0) + n); }
+  return { materials: [ ...m ], spirit };
+}
+
+// rndPinPlan(): the pins in rank order (first = most wanted), each with what it needs beyond the pins above it, and how
+// far what is on hand goes when handed out in that order.
+function rndPinPlan(research, pins, onHand) {
+  const claimed = new Set();
+  const list = Object.keys(pins || {}).filter(id => PT_INDEX[id] && rndRow(id)).map(ptid => {
+    const levels = [];
+    for (const p of rndParts(research, { scope: 'pins', pins: { [ptid]: pins[ptid] } })) {
+      const row = rndRow(p.ptid);
+      for (const l of p.levels) {
+        const key = p.ptid + ':' + l;
+        if (claimed.has(key)) continue;
+        claimed.add(key);
+        levels.push({ materials: rndMaterials(row, l), spirit: rndSpirit(row, l) });
+      }
+    }
+    return Object.assign({ ptid, levels: levels.length }, rndSum(levels));
+  });
+  const got = rndAllocate(list, onHand);
+  return list.map((p, i) => Object.assign(p, got[i]));
+}
+
+/**
+ * R&D materials held beyond everything left to research in a scope ('all' or 'chains'), Uncap and unrevealed
+ * blueprints included and no part filters. Mushrooms are left out: skills use them too.
+ */
+function rndSpare(research, scope, ps, onHand) {
+  const need = rndTotals(rndParts(research, { scope, uncap: true, unrevealed: true, ps })).materials;
+  const ids = new Set();
+  for (const r of arr(AP.partresearch)) for (let i = 1; i <= 5; i++) if (r[`mate${i}_id`] && !MSR_INDEX[r[`mate${i}_id`]]) ids.add(r[`mate${i}_id`]);
+  return [ ...ids ].map(id => {
+    const storage = onHand.storage.get(id) || 0, bag = onHand.bag.get(id) || 0, n = (need.get(id) || {}).need || 0;
+    const spare = Math.max(0, storage + bag - n);
+    return { id, name: (ITEM_INDEX[id] || {}).name || id, storage, bag, need: n, spare };
+  }).filter(r => r.spare > 0).sort((a, b) => b.spare - a.spare || a.name.localeCompare(b.name));
+}
+
+// rndMaterialRows(): one row per material of totals, with where the account has it and what is still missing.
+function rndMaterialRows(totals, onHand) {
+  return [ ...totals.materials.values() ].map(m => {
+    const storage = onHand.storage.get(m.id) || 0, bag = onHand.bag.get(m.id) || 0;
+    return Object.assign({ name: (ITEM_INDEX[m.id] || MSR_INDEX[m.id] || {}).name || m.id, storage, bag, others: onHand.others.get(m.id) || 0, reward: onHand.reward.get(m.id) || 0, missing: Math.max(0, m.need - storage - bag) }, m);
+  });
+}
+
+/**
+ * What "send missing" would put in the Reward Box: per material, what is missing less what already waits there, up to cap.
+ * @returns {Array<{id:string, name:string, num:number}>}
+ */
+function rndSendPlan(rows, cap) {
+  const most = Math.max(1, Math.min(Math.floor(Number(cap) || 0) || 1, RB_NUM_MAX));
+  return rows.map(r => ({ id: r.id, name: r.name, num: Math.min(most, Math.max(0, r.missing - r.reward)) })).filter(p => p.num > 0);
+}
+
+// rndShopCsv(): the shopping list on its own: one row per material the pinned parts need, most missing first.
+function rndShopCsv(research, pins, onHand) {
+  const totals = rndTotals(rndParts(research, { scope: 'pins', pins }));
+  const rows = rndMaterialRows(totals, onHand).sort((a, b) => b.missing - a.missing || a.name.localeCompare(b.name));
+  const line = cells => cells.map(csvCell).join(',');
+  const L = [ line([ 'R&D shopping list', `${totals.parts} parts`, `${totals.levels} levels`, `${totals.spirit} SPLithium` ]), '' ];
+  L.push(line([ 'Material', 'Needed', 'Storage Box', 'Death Bag', 'Missing', 'Other fighters\' bags', 'Reward Box' ]));
+  for (const r of rows) L.push(line([ r.name, r.need, r.storage, r.bag, r.missing, r.others, r.reward ]));
+  return '﻿' + L.join('\r\n') + '\r\n';
+}
+
+// rndCsv(): the material list, then each part level's SPLithium, then which part needs how many at each level (UTF-8 BOM and CRLF for spreadsheets).
+function rndCsv(parts, onHand, title) {
+  const totals = rndTotals(parts), rows = rndMaterialRows(totals, onHand).sort((a, b) => b.missing - a.missing || a.name.localeCompare(b.name));
+  const line = cells => cells.map(csvCell).join(',');
+  const L = [ line([ 'R&D materials', title, `${totals.parts} parts`, `${totals.levels} levels`, `${totals.spirit} SPLithium` ]), '' ];
+  L.push(line([ 'Material', 'Needed', 'Normal', 'Uncap', 'Storage Box', 'Death Bag', 'Missing', 'Other fighters\' bags', 'Reward Box', 'Material ID' ]));
+  for (const r of rows) L.push(line([ r.name, r.need, r.normal, r.uncap, r.storage, r.bag, r.missing, r.others, r.reward, r.id ]));
+  L.push('', line([ 'Part', 'Uncap', 'Level', 'SPLithium', 'Part ID' ]));
+  for (const x of parts) {
+    const p = PT_INDEX[x.ptid], row = rndRow(x.ptid);
+    for (const l of x.levels) L.push(line([ p.name, p.is_limitbreak ? 'yes' : '', '+' + displayFromRaw(p, l), rndSpirit(row, l), x.ptid ]));
+  }
+  L.push('', line([ 'Material', 'Part', 'Uncap', 'Level', 'Count', 'Part ID' ]));
+  for (const r of rows) for (const u of r.users) {
+    const p = PT_INDEX[u.ptid];
+    for (const [ l, n ] of u.levels) L.push(line([ r.name, p.name, p.is_limitbreak ? 'yes' : '', '+' + displayFromRaw(p, l), n, u.ptid ]));
+  }
+  return '﻿' + L.join('\r\n') + '\r\n';
+}
+// ==== Items > R&D Materials tab ====
+// How many of each material is still needed to finish research, against what the account has, the next steps that can
+// be done now or soon, spare materials and pinned parts. The sums are in 43-rnd-costs.js; the edits to the save
+// (sending materials, researching) are the Reward Box send below and 45-rnd-actions.js. Pins (parts to make a shopping
+// list for, ranked, also set from the Research tab) are kept in the browser, per account.
+
+// UI state, kept across re-renders. ps null = follow the save's platform. open: materials with their part list shown.
+// view: Next steps shows what is ready (0) or short by 1..view materials. sel: parts ticked there. pins keeps rank order.
+const RND_UI = { root: null, scope: 'chains', uncap: true, unrevealed: true, ps: null, kind: '', maker: '', missingOnly: false, sort: 'missing', filter: '', open: new Set(), boxes: new Set(), pinQuery: '', pins: {}, pinKey: null, sendCap: 20, dest: 'reward', view: 0, nextQuery: '', nextSort: 'name', afford: false, showAll: false, sel: new Set(), spareScope: 'all', lastScope: null };
+const RND_VIEWS = [ [ 0, 'Ready now' ], [ 2, 'Almost: short 1-2 materials' ], [ 5, 'Almost: short 1-5 materials' ], [ 10, 'Almost: short 1-10 materials' ] ];
+const RND_NEXT_SORTS = [ [ 'name', 'Name' ], [ 'cheap', 'Cheapest SPLithium' ], [ 'dear', 'Most SPLithium' ], [ 'short', 'Fewest materials short' ] ];
+const RND_SORTS = [ [ 'missing', 'Most missing' ], [ 'need', 'Most needed' ], [ 'name', 'Name' ], [ 'family', 'Material family' ] ];
+// the most rows a list shows before it says how many more there are
+const RND_LIST_MAX = 100;
+
+function blockRnd() {
+  return `<section class="block">
+    <div class="block-head"><div><div class="eyebrow">Chokufunsha</div><h2>R&amp;D Materials</h2></div></div>
+    <div class="block-body"><div id="rnd-root"></div></div>
+  </section>`;
+}
+function wireRnd() { if (activeTab === 'materials') renderRnd(); }
+
+// ---- pins ----
+const rndPinKey = () => 'lid.rndPins.' + (RAW_SAV_MAIN_UID || (SAVE.soul && SAVE.soul.uid) || '');
+function rndLoadPins() {
+  if (RND_UI.pinKey === rndPinKey()) return;   // already loaded for this account
+  RND_UI.pinKey = rndPinKey();
+  let o = [];
+  try { o = JSON.parse(window.localStorage.getItem(rndPinKey()) || '[]') || []; } catch (e) { /* storage blocked or bad: no pins */ }
+  // a list of [ptid, level] in rank order; the first version kept a plain { ptid: level } object
+  const list = Array.isArray(o) ? o.filter(Array.isArray) : typeof o === 'object' ? Object.entries(o) : [];
+  RND_UI.pins = Object.fromEntries(list);
+}
+function rndSavePins() {
+  try { window.localStorage.setItem(rndPinKey(), JSON.stringify(Object.entries(RND_UI.pins))); } catch (e) { /* storage blocked: pins last until reload */ }
+}
+function rndSetPin(ptid, raw) {
+  if (raw) RND_UI.pins[ptid] = raw; else delete RND_UI.pins[ptid];
+  rndSavePins();
+}
+// rndMovePin(): one place up (-1) or down (+1) the ranking.
+function rndMovePin(ptid, by) {
+  const list = Object.entries(RND_UI.pins), i = list.findIndex(x => x[0] === ptid), j = i + by;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [ list[i], list[j] ] = [ list[j], list[i] ];
+  RND_UI.pins = Object.fromEntries(list);
+  rndSavePins();
+}
+
+// The Research tab's Pin button: nothing for a maxed part (unless it is still pinned) or one R&D Materials can't count.
+function rndResearchPin(ptid, maxed) {
+  rndLoadPins();
+  const on = ptid in RND_UI.pins;
+  if (!on && (maxed || !rndPartAllowed(ptid, true))) return '';
+  return `<button class="subtle" data-bp-pin="${ptid}" aria-pressed="${on}" title="${on ? 'Take this part off the R&amp;D Materials pinned list' : 'Pin to R&amp;D Materials: a shopping list up to its top level'}">${on ? 'Unpin' : 'Pin'}</button>`;
+}
+function wireResearchPins(redraw) {
+  document.querySelectorAll('[data-bp-pin]').forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.bpPin;
+    rndSetPin(id, id in RND_UI.pins ? 0 : maxPartLevel(PT_INDEX[id]) || 1);
+    redraw();
+    toast(`${rndPartName(id)} ${id in RND_UI.pins ? 'pinned: see Shopping list on R&D Materials' : 'unpinned'}`);
+  }));
+}
+
+// ---- small pieces ----
+const rndNum = n => Number(n).toLocaleString('en-US');
+const rndMatName = id => (ITEM_INDEX[id] || MSR_INDEX[id] || {}).name || id;
+const rndPartName = ptid => (PT_INDEX[ptid] || {}).name || ptid;
+const rndPs = () => RND_UI.ps == null ? isPsSave() : RND_UI.ps;
+const rndOpts = () => {
+  const pins = RND_UI.scope === 'pins';
+  return { scope: RND_UI.scope, uncap: RND_UI.uncap, unrevealed: RND_UI.unrevealed, ps: rndPs(), kind: pins ? '' : RND_UI.kind, maker: pins ? '' : RND_UI.maker, pins: RND_UI.pins };
+};
+const rndMatList = (list, max) => list.slice(0, max || list.length).map(([ id, n ]) => `${n} ${escapeHtml(rndMatName(id))}`).join(', ') + (max && list.length > max ? ` and ${list.length - max} more` : '');
+const rndSelect = (id, list, value, label) => `<label style="font-size:11.5px;">${label} <select id="${id}">${list.map(([ v, l ]) => `<option value="${v}" ${String(value) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
+// "+n" a raw level shows as in game
+const rndPlus = (ptid, raw) => '+' + displayFromRaw(PT_INDEX[ptid], raw);
+function rndPartBadges(ptid, unrevealed) {
+  const p = PT_INDEX[ptid];
+  return `<span class="badge">${escapeHtml(partSlotLabel(p))}</span>${p.is_limitbreak ? ' <span class="badge lb">Uncap</span>' : ''}${isPsOnlyPart(ptid) ? ' <span class="badge">PS only</span>' : ''}${unrevealed ? ' <span class="badge">unrevealed blueprint</span>' : ''}`;
+}
+function rndPinButton(ptid) {
+  const on = ptid in RND_UI.pins;
+  return `<button class="subtle" data-rnd-pin="${ptid}" aria-pressed="${on}" title="${on ? 'Take this part off the Pinned parts list' : 'Add this part to the Pinned parts list, up to its top level'}">${on ? 'Unpin' : 'Pin'}</button>`;
+}
+function rndMore(n) { return n > RND_LIST_MAX ? `<div class="capNote" style="margin:6px 10px;">${rndNum(n - RND_LIST_MAX)} more not shown.</div>` : ''; }
+
+// ---- the material table ----
+function rndRows(totals, onHand) {
+  const q = norm(RND_UI.filter);
+  const rows = rndMaterialRows(totals, onHand);
+  const by = {
+    missing: (a, b) => b.missing - a.missing || b.need - a.need,
+    need: (a, b) => b.need - a.need,
+    name: (a, b) => a.name.localeCompare(b.name),
+    family: (a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })
+  }[RND_UI.sort];
+  return { all: rows, shown: rows.filter(r => (!RND_UI.missingOnly || r.missing) && (!q || norm(r.name).includes(q))).sort(by) };
+}
+function rndUsersHtml(m) {
+  const plan = rndDestPlan([ m ])[0];
+  const send = plan ? `<div class="rndSendRow"><button class="subtle" data-rnd-send="${m.id}">Send ${rndNum(plan.num)} to ${rndDestName()}</button></div>` : '';
+  const users = m.users.slice().sort((a, b) => b.total - a.total || rndPartName(a.ptid).localeCompare(rndPartName(b.ptid)));
+  return `${send}<div class="listBlock">${users.slice(0, RND_LIST_MAX).map(u => `<div class="listRow rndUse">
+      <div class="name">${partIcon(u.ptid, 26)} ${escapeHtml(rndPartName(u.ptid))} ${rndPartBadges(u.ptid)}
+        <div class="rndLevels">${u.levels.map(([ l, n ]) => `${rndPlus(u.ptid, l)}: ${n}`).join(' · ')}</div>
+        <div class="rndLevels" title="SPLithium for these levels of the part, all materials together">${rndNum(u.spirit)} SPLithium</div></div>
+      <b>${rndNum(u.total)}</b> ${rndPinButton(u.ptid)}
+    </div>`).join('')}${rndMore(users.length)}</div>`;
+}
+function rndTableHtml(rows) {
+  if (!rows.length) return '<div class="capNote" style="margin-top:0;">No materials match.</div>';
+  return `<table class="stewTable rndTable"><thead><tr><th>Material</th><th class="num">Needed</th><th class="num rndOpt">Normal</th><th class="num rndOpt">Uncap</th><th class="num">Storage</th><th class="num" title="The Death Bag of the fighter being played">Bag</th><th class="num">Missing</th></tr></thead><tbody>${rows.map(r => {
+    const open = RND_UI.open.has(r.id);
+    const elsewhere = [ r.others ? `${rndNum(r.others)} in other fighters' bags` : '', r.reward ? `${rndNum(r.reward)} in the Reward Box` : '' ].filter(Boolean).join(', ');
+    return `<tr><td><button class="rndMat" data-rnd-open="${r.id}" aria-expanded="${open}">${open ? '▾' : '▸'} ${anyIcon(r.id, 26)} ${escapeHtml(r.name)}</button>${elsewhere ? `<div class="rndElse">also ${elsewhere}</div>` : ''}</td>
+      <td class="num">${rndNum(r.need)}</td><td class="num rndOpt">${r.normal ? rndNum(r.normal) : '·'}</td><td class="num rndOpt">${r.uncap ? rndNum(r.uncap) : '·'}</td>
+      <td class="num">${rndNum(r.storage)}</td><td class="num">${rndNum(r.bag)}</td><td class="num ${r.missing ? 'rndShort' : 'rndOk'}">${r.missing ? rndNum(r.missing) : 'enough'}</td></tr>${open ? `<tr class="rndOpen"><td colspan="7">${rndUsersHtml(r)}</td></tr>` : ''}`;
+  }).join('')}</tbody></table>`;
+}
+
+// ---- next steps: what can be researched now, or soon ----
+// every next step, whatever the page's filters say: what the ticked ones are picked from
+const rndAllNext = onHand => rndNextSteps(SAVE.user_research, { uncap: true, unrevealed: true, ps: true }, onHand);
+function rndNextShown(steps) {
+  const q = norm(RND_UI.nextQuery), tank = Number(SAVE.soul.spirit) || 0, view = RND_UI.view;
+  const byName = (a, b) => rndPartName(a.ptid).localeCompare(rndPartName(b.ptid));
+  const by = { name: byName, cheap: (a, b) => a.spirit - b.spirit || byName(a, b), dear: (a, b) => b.spirit - a.spirit || byName(a, b), short: (a, b) => a.shortUnits - b.shortUnits || byName(a, b) }[RND_UI.nextSort];
+  return steps.filter(s => (view ? s.shortUnits > 0 && s.shortUnits <= view : !s.shortUnits) && (!RND_UI.afford || s.spirit <= tank) && (!q || norm(rndPartName(s.ptid)).includes(q))).sort(by);
+}
+const rndStepText = s => `${s.lvl <= 1 ? 'develop' : 'to ' + rndPlus(s.ptid, s.lvl)}: ${rndMatList(s.materials) || 'no materials'}`;
+function rndSelectedHtml(onHand) {
+  const all = rndAllNext(onHand);
+  // a ticked part whose step is gone (researched or edited elsewhere) drops out
+  for (const id of RND_UI.sel) if (!all.some(s => s.ptid === id)) RND_UI.sel.delete(id);
+  if (!RND_UI.sel.size) return '<div class="capNote" style="margin:0 0 8px;">Tick steps to see whether your materials cover them all together.</div>';
+  const c = rndResearchCheck([ ...RND_UI.sel ]), short = rndAllocate([ rndSum(c.steps) ], onHand)[0].short;
+  return `<div class="warnNote rndSel"><b>${c.steps.length} step${c.steps.length === 1 ? '' : 's'} ticked</b> · ${rndNum(c.spirit)} SPLithium of ${rndNum(c.tank)} in the tank${c.spirit > c.tank ? ' <span class="badge lb">not enough</span>' : ''}
+    <div class="rndLevels">Together: ${rndMatList(c.materials.map(m => [ m.id, m.num ])) || 'no materials'}</div>
+    <div class="rndLevels">${short.length ? `<span class="rndShort">Short: ${rndMatList(short)}</span>` : '<span class="rndOk">All materials on hand.</span>'}</div>
+    <div class="rndSendRow"><button class="subtle" id="rnd-sel-research" ${c.problem ? 'disabled' : ''}>Research the ticked steps</button> <button class="subtle" id="rnd-sel-clear">Untick all</button></div></div>`;
+}
+function rndNextListHtml(steps, onHand) {
+  const shown = rndNextShown(steps), tank = Number(SAVE.soul.spirit) || 0;
+  const limit = RND_UI.showAll ? shown.length : RND_LIST_MAX;
+  const rows = shown.slice(0, limit).map(s => `<div class="listRow rndUse">
+      <input type="checkbox" data-rnd-sel="${s.ptid}" ${RND_UI.sel.has(s.ptid) ? 'checked' : ''} aria-label="Tick ${escapeHtml(rndPartName(s.ptid))}">
+      <div class="name">${partIcon(s.ptid, 26)} ${escapeHtml(rndPartName(s.ptid))} ${rndPartBadges(s.ptid)}
+        <div class="rndLevels">${rndStepText(s)}</div>${s.shortUnits ? `<div class="rndLevels rndShort">short: ${rndMatList(s.short)}</div>` : ''}</div>
+      <span title="SPLithium price">${rndNum(s.spirit)} SPL${s.spirit > tank ? ' <span class="badge lb">more than the tank holds</span>' : ''}</span>
+      ${s.shortUnits ? '' : `<button class="subtle" data-rnd-research="${s.ptid}" ${s.spirit > tank || rndMidRun() ? 'disabled' : ''} title="Finish this step in your save, paying its materials and SPLithium">Research</button>`} ${rndPinButton(s.ptid)}
+    </div>`).join('');
+  const more = shown.length > limit ? `<button class="subtle" id="rnd-show-all" style="margin:6px 10px;">Show all ${rndNum(shown.length)}</button>` : '';
+  const none = RND_UI.view ? 'No next step is that close.' : 'No next step has all its materials on hand.';
+  return `${rndSelectedHtml(onHand)}<div class="capNote" style="margin:0 0 6px;">${rndNum(shown.length)} step${shown.length === 1 ? '' : 's'} shown</div>${shown.length ? `<div class="listBlock">${rows}${more}</div>` : `<div class="capNote" style="margin:0;">${none}</div>`}`;
+}
+function rndNextHtml(steps, onHand) {
+  const ready = steps.filter(s => !s.shortUnits).length, near = steps.filter(s => s.shortUnits > 0 && s.shortUnits <= 5).length;
+  return `<details class="subDetails" id="rnd-next"><summary>Next steps: ${rndNum(ready)} ready to research, ${rndNum(near)} short by 5 materials or fewer</summary><div class="subDetailsBody">
+    <div class="capNote" style="margin-top:0;">The next step of each blueprint, following the Part and Maker filters. Each is checked on its own against your Storage Box and Death Bag; tick several to check them together. Research edits your save.</div>
+    ${rndMidRun() ? `<div class="warnNote" style="margin:0 0 8px;">${RND_MID_RUN}</div>` : ''}
+    <div class="toolbar">${rndSelect('rnd-view', RND_VIEWS, RND_UI.view, 'Show')}
+      <input type="text" id="rnd-next-search" placeholder="Search parts..." value="${escapeHtml(RND_UI.nextQuery)}" aria-label="Search next steps" style="flex:1; max-width:220px;">
+      ${rndSelect('rnd-next-sort', RND_NEXT_SORTS, RND_UI.nextSort, 'Sort')}
+      <label style="display:flex; align-items:center; gap:4px; font-size:11.5px;" title="Only steps the SPLithium in your tank pays for"><input type="checkbox" id="rnd-afford" ${RND_UI.afford ? 'checked' : ''}> Affordable SPLithium</label></div>
+    <div id="rnd-next-list">${rndNextListHtml(steps, onHand)}</div></div></details>`;
+}
+
+// ---- spare materials ----
+function rndSpareHtml(onHand) {
+  const rows = rndSpare(SAVE.user_research, RND_UI.spareScope, rndPs(), onHand);
+  const units = rows.reduce((a, r) => a + r.spare, 0);
+  return `<details class="subDetails" id="rnd-spare"><summary>Spare materials: ${rndNum(units)} beyond what research needs, in ${rndNum(rows.length)} kind${rows.length === 1 ? '' : 's'}</summary><div class="subDetailsBody">
+    <div class="capNote" style="margin-top:0;">Held in your Storage Box and Death Bag beyond everything left to research, Uncap included. Only research is counted: quests may still ask for materials. Skill mushrooms are left out, since skills use them too.</div>
+    <div class="toolbar">${rndSelect('rnd-spare-scope', [ [ 'all', 'Everything, found or not' ], [ 'chains', 'Known chains only' ] ], RND_UI.spareScope, 'Keep enough for')}</div>
+    ${rows.length ? `<div class="listBlock">${rows.map(r => `<div class="listRow rndUse"><div class="name">${anyIcon(r.id, 26)} ${escapeHtml(r.name)}
+        <div class="rndLevels">Storage ${rndNum(r.storage)}, bag ${rndNum(r.bag)} · research still needs ${rndNum(r.need)}</div></div><b>${rndNum(r.spare)} spare</b></div>`).join('')}</div>` : '<div class="capNote" style="margin:0;">Nothing spare.</div>'}</div></details>`;
+}
+
+// ---- pinned parts ----
+function rndPinSearchHtml() {
+  const q = norm(RND_UI.pinQuery);
+  if (q.length < 2) return '';
+  const ps = rndOpts().ps;
+  const hits = Object.keys(PT_INDEX).filter(id => norm(rndPartName(id)).includes(q) && rndPartAllowed(id, ps)).sort((a, b) => rndPartName(a).localeCompare(rndPartName(b)));
+  if (!hits.length) return '<div class="capNote" style="margin:0 0 8px;">No researchable part has that name.</div>';
+  return `<div class="listBlock" style="margin-bottom:10px;">${hits.slice(0, 30).map(id => `<div class="listRow rndUse"><div class="name">${partIcon(id, 26)} ${escapeHtml(rndPartName(id))} ${rndPartBadges(id)} <span class="badge">to +${maxDisplayLevel(PT_INDEX[id])}</span></div>${rndPinButton(id)}</div>`).join('')}${hits.length > 30 ? `<div class="capNote" style="margin:6px 10px;">${hits.length - 30} more: type more of the name.</div>` : ''}</div>`;
+}
+function rndPinsHtml(onHand) {
+  const plan = rndPinPlan(SAVE.user_research, RND_UI.pins, onHand);
+  const state = rndState(SAVE.user_research), tank = Number(SAVE.soul.spirit) || 0;
+  const list = plan.length ? `<div class="listBlock">${plan.map((x, i) => {
+    const id = x.ptid, p = PT_INDEX[id], top = state.top.get(id) || 0, to = Math.min(RND_UI.pins[id], maxPartLevel(p) || 1);
+    const earlier = rndChain(id).slice(0, rndChain(id).indexOf(id)).filter(b => (state.top.get(b) || 0) < (maxPartLevel(PT_INDEX[b]) || 1)).length;
+    const status = !x.levels ? (top >= to ? 'done' : 'counted under the pins above')
+      : x.shortUnits ? `<span class="rndShort">short ${rndNum(x.shortUnits)}: ${rndMatList(x.short, 4)}</span>` : '<span class="rndOk">all materials on hand</span>';
+    return `<div class="listRow rndUse"><b>${i + 1}.</b><div class="name">${partIcon(id, 26)} ${escapeHtml(rndPartName(id))} ${rndPartBadges(id)}
+        <div class="rndLevels">${top ? 'now ' + rndPlus(id, top) : 'not developed'}${earlier ? ` · includes maxing ${earlier} earlier part${earlier === 1 ? '' : 's'} in its chain` : ''}${x.levels ? ` · ${x.levels} level${x.levels === 1 ? '' : 's'}, ${rndNum(x.spirit)} SPLithium${x.spirit > tank ? ` (tank has ${rndNum(tank)})` : ''}` : ''}</div>
+        <div class="rndLevels">${status}</div></div>
+      <span class="rndPinCtl"><button class="subtle" data-rnd-move="${id}" data-by="-1" ${i ? '' : 'disabled'} aria-label="Move ${escapeHtml(rndPartName(id))} up" title="Rank higher">▲</button>
+      <button class="subtle" data-rnd-move="${id}" data-by="1" ${i < plan.length - 1 ? '' : 'disabled'} aria-label="Move ${escapeHtml(rndPartName(id))} down" title="Rank lower">▼</button>
+      <label>up to +<input type="number" data-rnd-target="${id}" min="${Math.max(minDisplayLevel(p), 0)}" max="${maxDisplayLevel(p)}" value="${displayFromRaw(p, to)}" style="width:60px;" aria-label="Target level for ${escapeHtml(rndPartName(id))}"></label> ${rndPinButton(id)}</span></div>`;
+  }).join('')}</div>` : '<div class="capNote" style="margin:0;">Nothing pinned yet. Search below, or use the Pin buttons elsewhere on this tab or on Research.</div>';
+  return `<details class="subDetails" id="rnd-pins" ${RND_UI.scope === 'pins' ? 'open' : ''}><summary>Pinned parts: ${plan.length}</summary><div class="subDetailsBody">
+    <div class="capNote" style="margin-top:0;">A shopping list for just the parts you pick, most wanted first: what you have goes to the top pin, then the next. The Shopping list button at the top shows their materials together. Pins are kept in this browser, not in the save.</div>
+    <input type="text" id="rnd-pin-search" placeholder="Search a part to pin..." value="${escapeHtml(RND_UI.pinQuery)}" aria-label="Search a part to pin" style="width:100%; max-width:360px; margin-bottom:8px;">
+    <div id="rnd-pin-hits">${rndPinSearchHtml()}</div>${list}
+    ${plan.length ? '<button class="subtle" id="rnd-pin-clear" style="margin-top:8px;">Unpin all</button>' : ''}</div></details>`;
+}
+
+// the button above the filters: it switches the tab to the pinned parts' materials, and back
+function rndShopButton() {
+  if (RND_UI.scope === 'pins') return `<button class="action" id="rnd-shop" aria-pressed="true">Close shopping list</button>`;
+  const n = Object.keys(RND_UI.pins).filter(id => PT_INDEX[id]).length;
+  return `<button class="action" id="rnd-shop" aria-pressed="false" title="The materials for your pinned parts, most wanted first">Shopping list: ${n ? `${n} part${n === 1 ? '' : 's'} pinned` : 'pin parts'}</button>`;
+}
+function rndToggleShop() {
+  const open = RND_UI.scope !== 'pins';
+  if (open) { RND_UI.lastScope = RND_UI.scope; RND_UI.scope = 'pins'; RND_UI.boxes.add('rnd-pins'); }
+  else { RND_UI.scope = RND_UI.lastScope || 'chains'; RND_UI.boxes.delete('rnd-pins'); }
+  renderRnd();
+  const button = document.getElementById('rnd-shop'), search = document.getElementById('rnd-pin-search');
+  // with nothing pinned yet, the next thing to do is search for a part
+  if (open && search && !Object.keys(RND_UI.pins).length) search.focus({ preventScroll: true });
+  else if (button) button.focus({ preventScroll: true });
+}
+
+// ---- send missing materials to the Reward Box or Storage Box (edits the save) ----
+const rndBoxLimit = () => constIntOf('PRESENT_BOX_LIMIT', 50) || 50;
+const rndFreeSlots = () => arr(SAVE.cl && SAVE.cl.slots).filter(s => [ s.eptid, s.emsrid, s.ebstid, s.eitemid ].every(v => !v || v === '-1')).length;
+// rndAddPresents(): one Reward Box entry per material of a rndSendPlan(), shaped like the Rewards tab's. Returns how many.
+function rndAddPresents(plan) {
+  const now = Math.floor(Date.now() / 1e3);
+  for (const p of plan) SAVE.presents.push({
+    pid: presentUuid(), from: 'LOGIN', type: MSR_INDEX[p.id] ? 'MUSHROOM' : boxGameType('ITEM', p.id), created: now,
+    num: p.num, fromval: '', kind: '', val0: p.id, val1: '0', val2: '0', val3: '0', val4: '0'
+  });
+  return plan.length;
+}
+function rndSendSummary(plan) {
+  const units = plan.reduce((a, p) => a + p.num, 0), after = SAVE.presents.length + plan.length;
+  return { units, after, free: rndFreeSlots(), blocks: after > rndBoxLimit() };
+}
+const rndDestName = () => RND_UI.dest === 'storage' ? 'Storage Box' : 'Reward Box';
+// what the Send buttons would send to the chosen place
+function rndDestPlan(rows) {
+  const plan = rndSendPlan(rows, RND_UI.sendCap);
+  return RND_UI.dest === 'storage' ? rndFitPlan(plan, rndFreeSlots()) : plan;
+}
+function rndSend(rows) {
+  const plan = rndDestPlan(rows), store = RND_UI.dest === 'storage';
+  if (!plan.length) { toast(store && !rndFreeSlots() ? 'The Storage Box is full' : 'Nothing to send: nothing shown is missing beyond what is already in the Reward Box', true); return; }
+  const s = rndSendSummary(plan), n = `${rndNum(s.units)} item${s.units === 1 ? '' : 's'}`;
+  let question;
+  if (store) {
+    const wanted = rndSendPlan(rows, RND_UI.sendCap).reduce((a, p) => a + p.num, 0);
+    question = `Put ${n} straight into the Storage Box (${rndNum(s.free)} free slots)?${wanted > s.units ? `\n\nOnly ${rndNum(s.units)} of ${rndNum(wanted)} fit.` : ''}`;
+  } else {
+    const warn = [
+      s.blocks ? `The Reward Box will hold ${s.after} entries. With more than ${rndBoxLimit()} the game blocks leaving the Waiting Room until you claim down to ${rndBoxLimit()}.` : '',
+      s.units > s.free ? `You have ${rndNum(s.free)} free Storage Box slots for ${n}, so they can't all be stored at once.` : ''
+    ].filter(Boolean);
+    question = `Send ${n} to the Reward Box as ${plan.length} entr${plan.length === 1 ? 'y' : 'ies'}?${warn.length ? '\n\n' + warn.join('\n\n') : ''}`;
+  }
+  if (!confirm(question)) return;
+  if (store) rndAddToStorage(plan); else rndAddPresents(plan);
+  renderAll();
+  toast(`${store ? 'Put' : 'Sent'} ${n} ${store ? 'into the Storage Box' : 'to the Reward Box'}. Download the save to keep them.`);
+}
+function rndSendHtml(shown) {
+  const plan = rndDestPlan(shown), s = rndSendSummary(plan), n = `${rndNum(s.units)} item${s.units === 1 ? '' : 's'}`;
+  const text = !plan.length ? (RND_UI.dest === 'storage' && !s.free ? 'The Storage Box is full.' : 'Nothing to send for the materials shown.')
+    : RND_UI.dest === 'storage' ? `${n} into ${rndNum(s.free)} free Storage Box slots`
+      : `${n} as ${plan.length} Reward Box entr${plan.length === 1 ? 'y' : 'ies'} (the box would hold ${s.after}; ${rndNum(s.free)} free Storage Box slots)${s.blocks ? ` <span class="badge lb">more than ${rndBoxLimit()} entries blocks leaving the Waiting Room</span>` : ''}`;
+  return `<button class="subtle" id="rnd-send" ${plan.length ? '' : 'disabled'}>Send missing to ${rndDestName()}</button><span class="capNote" style="margin:0;">${text}</span>`;
+}
+function rndSendBoxHtml(shown) {
+  return `<details class="subDetails" id="rnd-sendbox"><summary>Send missing materials (edits your save)</summary><div class="subDetailsBody">
+    <div class="capNote" style="margin-top:0;">Sends the materials shown in the table below, so narrow it with Count and the filters: what is missing, less what already waits in the Reward Box, up to the number here. In the Reward Box each material is one entry. In the Storage Box each unit takes a slot, filled in the table's order until the box is full. Keep a backup of your save.</div>
+    <div class="toolbar" style="margin-bottom:0;">${rndSelect('rnd-dest', [ [ 'reward', 'Reward Box' ], [ 'storage', 'Storage Box' ] ], RND_UI.dest, 'To')}<label style="font-size:11.5px;">At most <input type="number" id="rnd-cap" min="1" max="${RB_NUM_MAX}" value="${RND_UI.sendCap}" style="width:80px;"> of each</label><span id="rnd-sendline" style="display:contents;">${rndSendHtml(shown)}</span></div></div></details>`;
+}
+
+// ---- research from this tab (edits the save) ----
+function rndDoResearch(ids) {
+  const c = rndResearchCheck(ids);
+  if (c.problem) { toast(c.problem, true); return; }
+  const n = c.steps.length;
+  const parts = c.steps.slice(0, 10).map(s => `${rndPartName(s.ptid)}: ${s.lvl <= 1 ? 'develop' : 'to ' + rndPlus(s.ptid, s.lvl)}`).join('\n') + (n > 10 ? `\nand ${n - 10} more` : '');
+  const uses = c.materials.map(m => `${m.num} ${rndMatName(m.id)}${m.bag ? ` (${m.bag} from the Death Bag)` : ''}`).join(', ');
+  if (!confirm(`Research ${n} step${n === 1 ? '' : 's'}?\n\n${parts}\n\nUses: ${uses || 'no materials'}\nSPLithium: ${rndNum(c.spirit)} of ${rndNum(c.tank)}\n\nResearching from the editor hasn't been tried in game yet, so keep a backup of your save.`)) return;
+  const done = rndResearch(ids);
+  for (const id of ids) RND_UI.sel.delete(id);
+  renderAll();
+  const quests = arr(done.quests).map(q => ` Quest "${questName(q.qid)}": ${q.to} of ${q.max}.`).join('');
+  toast(`Researched ${n} step${n === 1 ? '' : 's'}.${quests} Download the save to keep ${n === 1 ? 'it' : 'them'}.`);
+}
+
+// ---- CSV ----
+function rndCsvName(what) {
+  const t = new Date(), p = n => String(n).padStart(2, '0');
+  return `${what}_${String((SAVE.user && SAVE.user.nm) || 'save').replace(/[^\w-]+/g, '_')}_${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}_${p(t.getHours())}${p(t.getMinutes())}.csv`;
+}
+function rndDownloadCsv() {
+  const opt = rndOpts();
+  const scope = RND_SCOPES.find(x => x[0] === opt.scope)[1];
+  triggerDownload(rndCsv(rndParts(SAVE.user_research, opt), rndOnHand(), scope), rndCsvName('rnd_materials'), 'text/csv;charset=utf-8');
+}
+// the pinned parts' materials, whatever the tab is showing
+function rndDownloadShopCsv() {
+  triggerDownload(rndShopCsv(SAVE.user_research, RND_UI.pins, rndOnHand()), rndCsvName('rnd_shopping_list'), 'text/csv;charset=utf-8');
+}
+
+// ---- render ----
+function renderRnd() {
+  const root = document.getElementById('rnd-root');
+  if (!root) return;
+  if (!AP || !arr(AP.partresearch).length || !SAVE || !SAVE.soul) { root.innerHTML = '<div class="capNote" style="margin-top:0;">Load masters.db and a save first.</div>'; return; }
+  if (RND_UI.root !== RAW_SAV_ROOT) { Object.assign(RND_UI, { root: RAW_SAV_ROOT, ps: null, open: new Set(), boxes: new Set(), sel: new Set(), pinQuery: '', nextQuery: '', showAll: false }); }
+  rndLoadPins();
+  const pageY = window.scrollY;
+  const opt = rndOpts(), onHand = rndOnHand();
+  const totals = rndTotals(rndParts(SAVE.user_research, opt));
+  const rows = rndRows(totals, onHand);
+  const missing = rows.all.reduce((a, r) => a + r.missing, 0), short = rows.all.filter(r => r.missing).length;
+  const played = rndPlayedFighter();
+  const pins = opt.scope === 'pins';
+  const check = (id, on, label, title, disabled) => `<label style="display:flex; align-items:center; gap:4px; font-size:11.5px;" title="${title}"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} ${disabled ? 'disabled' : ''}> ${label}</label>`;
+  root.innerHTML = `
+    <div class="capNote" style="margin-top:0;">What it takes to finish research, worked out with the game's own formulas (docs/rnd-costs.md). Only sending materials and Research change your save.</div>
+    <div class="toolbar">
+      ${rndShopButton()}
+      <button class="subtle" id="rnd-shop-csv" title="A CSV of just the materials your pinned parts need, with what you have and what is missing" ${rndParts(SAVE.user_research, { scope: 'pins', pins: RND_UI.pins }).length ? '' : 'disabled'}>Export shopping list</button>
+      <label style="font-size:11.5px;">Count <select id="rnd-scope">${RND_SCOPES.map(([ v, l ]) => `<option value="${v}" ${opt.scope === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      ${rndSelect('rnd-kind', [ [ '', 'All' ] ].concat(RND_KINDS.map(k => [ k, k ])), opt.kind, 'Part')}
+      ${rndSelect('rnd-maker', [ [ '', 'All' ] ].concat(RND_MAKERS), opt.maker, 'Maker')}
+      ${check('rnd-uncap', opt.uncap, 'Include Uncap', 'Uncap parts have 20 levels each', pins)}
+      ${check('rnd-unrevealed', opt.unrevealed, 'Include unrevealed blueprints', 'Blueprints picked up but not analysed yet', pins)}
+      ${check('rnd-ps', opt.ps, `Include PS-only ${psLabelNote()}`, 'PlayStation-only blueprints', pins)}
+    </div>
+    <div class="capNote" style="margin-top:0;">${{ next: 'Only the step the R&amp;D screen offers now for each blueprint you have.', known: 'Every level left on each part you have a research entry for.', chains: 'Every level left on your parts and the later tiers of their upgrade chains.', all: 'Every level left on every researchable part, including blueprints you have not found.', pins: 'Your pinned parts up to the level you chose, with any earlier tiers they need.' }[opt.scope]}</div>
+    <div class="fsumLine"><b>${rndNum(totals.parts)}</b> part${totals.parts === 1 ? '' : 's'}, <b>${rndNum(totals.levels)}</b> level${totals.levels === 1 ? '' : 's'} left · <b>${rndNum(totals.units)}</b> materials needed, <b>${rndNum(missing)}</b> missing across <b>${short}</b> kind${short === 1 ? '' : 's'} · <b>${rndNum(totals.spirit)}</b> SPLithium</div>
+    ${pins ? rndPinsHtml(onHand) : ''}
+    ${rndNextHtml(rndNextSteps(SAVE.user_research, opt, onHand), onHand)}
+    ${pins ? '' : rndPinsHtml(onHand)}
+    ${rndSpareHtml(onHand)}
+    ${rndSendBoxHtml(rows.shown)}
+    <div class="toolbar">
+      <input type="text" id="rnd-filter" placeholder="Filter materials..." value="${escapeHtml(RND_UI.filter)}" aria-label="Filter materials" style="flex:1; max-width:280px;">
+      <label style="font-size:11.5px;">Sort <select id="rnd-sort">${RND_SORTS.map(([ v, l ]) => `<option value="${v}" ${RND_UI.sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      ${check('rnd-missing', RND_UI.missingOnly, 'Missing only', 'Hide materials you already have enough of')}
+      <button class="subtle" id="rnd-csv" title="Every material for the chosen Count, Part and Maker (the name filter is ignored), then each part level's SPLithium and who needs what" ${rows.all.length ? '' : 'disabled'}>Export to CSV</button>
+      <div class="count" id="rnd-count">${rows.shown.length} shown / ${rows.all.length} materials</div>
+    </div>
+    <div id="rnd-table">${rows.all.length ? rndTableHtml(rows.shown) : `<div class="capNote" style="margin-top:0;">${pins && !Object.keys(RND_UI.pins).length ? 'Pin some parts above to see their materials.' : 'Nothing left to research here.'}</div>`}</div>
+    <div class="capNote">On hand is what the R&amp;D screen counts: the Storage Box and the Death Bag of the fighter being played${played ? ` (${escapeHtml(played.name || '')})` : ''}.</div>`;
+  // which sections are open is kept across rebuilds (a send rebuilds the whole page)
+  for (const d of root.querySelectorAll('details')) {
+    if (RND_UI.boxes.has(d.id)) d.open = true;
+    d.addEventListener('toggle', () => { if (d.open) RND_UI.boxes.add(d.id); else RND_UI.boxes.delete(d.id); });
+  }
+  if (pins) for (const id of [ 'rnd-kind', 'rnd-maker' ]) { const el = root.querySelector('#' + id); if (el) el.disabled = true; }
+  window.scrollTo(0, pageY);
+  wireRndControls(root, rows);
+}
+
+function wireRndControls(root, rows) {
+  const on = (sel, ev, fn) => root.querySelectorAll(sel).forEach(el => el.addEventListener(ev, () => fn(el)));
+  on('#rnd-shop', 'click', rndToggleShop);
+  on('#rnd-shop-csv', 'click', rndDownloadShopCsv);
+  on('#rnd-scope', 'change', el => {
+    if (el.value === 'pins' && RND_UI.scope !== 'pins') RND_UI.lastScope = RND_UI.scope;
+    RND_UI.scope = el.value;
+    renderRnd();
+  });
+  on('#rnd-uncap', 'change', el => { RND_UI.uncap = el.checked; renderRnd(); });
+  on('#rnd-unrevealed', 'change', el => { RND_UI.unrevealed = el.checked; renderRnd(); });
+  on('#rnd-ps', 'change', el => { RND_UI.ps = el.checked; renderRnd(); });
+  on('#rnd-kind', 'change', el => { RND_UI.kind = el.value; renderRnd(); });
+  on('#rnd-maker', 'change', el => { RND_UI.maker = el.value; renderRnd(); });
+  on('#rnd-view', 'change', el => { RND_UI.view = Number(el.value); RND_UI.showAll = false; renderRndNext(); });
+  on('#rnd-next-sort', 'change', el => { RND_UI.nextSort = el.value; renderRndNext(); });
+  on('#rnd-afford', 'change', el => { RND_UI.afford = el.checked; renderRndNext(); });
+  on('#rnd-next-search', 'input', el => { RND_UI.nextQuery = el.value; renderRndNext(); });
+  on('#rnd-spare-scope', 'change', el => { RND_UI.spareScope = el.value; renderRnd(); });
+  on('#rnd-dest', 'change', el => { RND_UI.dest = el.value; renderRnd(); });
+  on('[data-rnd-move]', 'click', el => {
+    rndMovePin(el.dataset.rndMove, Number(el.dataset.by));
+    renderRnd();
+  });
+  wireRndNext(document.getElementById('rnd-next-list'));
+  on('#rnd-sort', 'change', el => { RND_UI.sort = el.value; renderRnd(); });
+  on('#rnd-missing', 'change', el => { RND_UI.missingOnly = el.checked; renderRnd(); });
+  // the two search boxes redraw only their own results, so they keep the focus
+  on('#rnd-filter', 'input', el => {
+    RND_UI.filter = el.value;
+    renderRndTable();
+  });
+  on('#rnd-pin-search', 'input', el => {
+    RND_UI.pinQuery = el.value;
+    const box = document.getElementById('rnd-pin-hits');
+    box.innerHTML = rndPinSearchHtml();
+    wireRndPins(box);
+  });
+  on('#rnd-pin-clear', 'click', () => { for (const id of Object.keys(RND_UI.pins)) rndSetPin(id, 0); renderRnd(); });
+  on('[data-rnd-target]', 'change', el => {
+    const id = el.dataset.rndTarget;
+    rndSetPin(id, rawFromDisplay(PT_INDEX[id], el.value));
+    renderRnd();
+  });
+  on('#rnd-csv', 'click', rndDownloadCsv);
+  on('#rnd-cap', 'change', el => { RND_UI.sendCap = Math.max(1, Math.min(RB_NUM_MAX, parseInt(el.value, 10) || 1)); el.value = RND_UI.sendCap; renderRndTable(); });
+  wireRndSend(root);
+  wireRndPins(root);
+  wireRndOpen(root);
+}
+function wireRndNext(box) {
+  if (!box) return;
+  box.querySelectorAll('[data-rnd-sel]').forEach(el => el.addEventListener('change', () => {
+    const id = el.dataset.rndSel;
+    if (el.checked) RND_UI.sel.add(id); else RND_UI.sel.delete(id);
+    renderRndNext();
+    const again = document.querySelector(`[data-rnd-sel="${id}"]`);
+    if (again) again.focus({ preventScroll: true });
+  }));
+  box.querySelectorAll('[data-rnd-research]').forEach(b => b.addEventListener('click', () => rndDoResearch([ b.dataset.rndResearch ])));
+  const go = box.querySelector('#rnd-sel-research'), clear = box.querySelector('#rnd-sel-clear'), all = box.querySelector('#rnd-show-all');
+  if (go) go.addEventListener('click', () => rndDoResearch([ ...RND_UI.sel ]));
+  if (clear) clear.addEventListener('click', () => { RND_UI.sel.clear(); renderRndNext(); });
+  if (all) all.addEventListener('click', () => { RND_UI.showAll = true; renderRndNext(); });
+}
+// only the list is redrawn, so the search box keeps the focus
+function renderRndNext() {
+  const box = document.getElementById('rnd-next-list');
+  if (!box) return;
+  const onHand = rndOnHand();
+  box.innerHTML = rndNextListHtml(rndNextSteps(SAVE.user_research, rndOpts(), onHand), onHand);
+  wireRndNext(box);
+  wireRndPins(box);
+}
+function wireRndSend(root) {
+  root.querySelectorAll('#rnd-send, [data-rnd-send]').forEach(b => b.addEventListener('click', () => {
+    const rows = rndRows(rndTotals(rndParts(SAVE.user_research, rndOpts())), rndOnHand());
+    rndSend(b.dataset.rndSend ? rows.all.filter(r => r.id === b.dataset.rndSend) : rows.shown);
+  }));
+}
+function wireRndPins(root) {
+  root.querySelectorAll('[data-rnd-pin]').forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.rndPin;
+    rndSetPin(id, id in RND_UI.pins ? 0 : maxPartLevel(PT_INDEX[id]) || 1);
+    renderRnd();
+  }));
+}
+function wireRndOpen(root) {
+  root.querySelectorAll('[data-rnd-open]').forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.rndOpen;
+    if (!RND_UI.open.delete(id)) RND_UI.open.add(id);
+    renderRndTable();
+    const again = document.querySelector(`[data-rnd-open="${id}"]`);
+    if (again) again.focus({ preventScroll: true });
+  }));
+}
+function renderRndTable() {
+  const rows = rndRows(rndTotals(rndParts(SAVE.user_research, rndOpts())), rndOnHand());
+  const box = document.getElementById('rnd-table');
+  if (!box || !rows.all.length) return;
+  box.innerHTML = rndTableHtml(rows.shown);
+  const line = document.getElementById('rnd-sendline');
+  if (line) { line.innerHTML = rndSendHtml(rows.shown); wireRndSend(line); }
+  document.getElementById('rnd-count').textContent = `${rows.shown.length} shown / ${rows.all.length} materials`;
+  wireRndSend(box);
+  wireRndPins(box);
+  wireRndOpen(box);
+}
+// ==== R&D Materials: edits to the save ====
+// Putting materials straight into the Storage Box, and finishing research steps. The sums are in 43-rnd-costs.js and
+// the page in 44-rnd-tab.js (which also has the Reward Box send).
+
+// rndFitPlan(): a rndSendPlan() cut down to the free Storage Box slots (one per unit), filling in the plan's order.
+function rndFitPlan(plan, free) {
+  const out = [];
+  let left = free;
+  for (const p of plan) {
+    const num = Math.min(p.num, left);
+    if (num > 0) out.push(Object.assign({}, p, { num }));
+    left -= num;
+  }
+  return out;
+}
+
+// rndAddToStorage(): each unit of the plan as a new item (or raw mushroom) in a free slot. Returns how many went in.
+function rndAddToStorage(plan) {
+  let added = 0;
+  for (const p of plan) for (let k = 0; k < p.num; k++) {
+    const i = storageFreeSlotIndex();
+    if (i < 0) return added;
+    if (MSR_INDEX[p.id]) storagePutMushroom(i, p.id, false, added); else storagePutItem(i, p.id, added);
+    added++;
+  }
+  return added;
+}
+
+// rndTake(): removes n of a material or mushroom as the game does: from the played fighter's Death Bag first, then the
+// Storage Box. Grilled mushrooms are left. Returns how many were removed.
+function rndTake(id, n) {
+  const cl = SAVE.cl;
+  let left = n;
+  const c = rndPlayedFighter();
+  for (const [ list, idKey ] of [ [ 'psitems', 'itemId' ], [ 'psmsrs', 'msrid' ] ]) {
+    const bag = arr(c && c[list]);
+    for (let i = bag.length - 1; i >= 0 && left > 0; i--) {
+      if (bag[i][idKey] !== id || (list === 'psmsrs' && Number(bag[i].cooked))) continue;
+      bag.splice(i, 1);
+      left--;
+    }
+  }
+  for (let i = 0; i < cl.slots.length && left > 0; i++) {
+    const s = cl.slots[i];
+    for (const [ key, list, idKey ] of [ [ 'eitemid', 'items', 'itemId' ], [ 'emsrid', 'msrs', 'msrid' ] ]) {
+      if (!s[key] || s[key] === '-1') continue;
+      const at = arr(cl[list]).findIndex(x => x[key] === s[key]);
+      if (at < 0 || cl[list][at][idKey] !== id || (list === 'msrs' && Number(cl[list][at].cooked))) continue;
+      cl[list].splice(at, 1);
+      cl.slots[i] = sbEmptySlot(i);
+      left--;
+      break;
+    }
+  }
+  return n - left;
+}
+
+// rndMidRun(): the save is paused in a run. Choku-Funsha is out of reach then, and the SPLithium in the save belongs to
+// the run, so nothing is researched.
+const RND_MID_RUN = 'This save is in the middle of a run. Research is done in the Waiting Room, so end the run first (Current Run tab), download, and load that save.';
+function rndMidRun() { return !!(SAVE && SAVE.soul && SAVE.soul.pause); }
+
+/**
+ * Whether the next steps of the given parts can all be researched together now.
+ * @returns {{steps: Array, materials: Array<{id, num, storage, bag}>, spirit: number, tank: number, problem: string}}
+ *   materials says how many of each would come from the Storage Box and the Death Bag; problem is '' when it can go ahead.
+ */
+function rndResearchCheck(ptids) {
+  const onHand = rndOnHand(), wanted = new Set(ptids);
+  const steps = rndNextSteps(SAVE.user_research, { uncap: true, unrevealed: true, ps: true }, onHand).filter(s => wanted.has(s.ptid));
+  const total = rndSum(steps), tank = Number(SAVE.soul.spirit) || 0;
+  const short = rndAllocate([ total ], onHand)[0].short;
+  const materials = total.materials.map(([ id, num ]) => {
+    const bag = Math.min(num, onHand.bag.get(id) || 0);
+    return { id, num, bag, storage: Math.min(num - bag, onHand.storage.get(id) || 0) };
+  });
+  let problem = '';
+  if (rndMidRun()) problem = RND_MID_RUN;
+  else if (!steps.length || steps.length !== wanted.size) problem = 'Some of these parts have no step that can be researched now.';
+  else if (short.length) problem = `Not enough materials: short ${short.map(([ id, n ]) => `${n} ${rndMatName(id)}`).join(', ')}.`;
+  else if (total.spirit > tank) problem = `Not enough SPLithium: ${rndNum(total.spirit)} needed, ${rndNum(tank)} in the tank.`;
+  return { steps, materials, spirit: total.spirit, tank, problem };
+}
+
+// rndCountSpent(): adds paid SPLithium to the account's total spent (a string in the save). A save without the total
+// doesn't gain it.
+function rndCountSpent(spirit) {
+  const money = SAVE.playlog && SAVE.playlog[0] && SAVE.playlog[0].money;
+  if (!money || !('total_use_spirit' in money)) return;
+  const sum = BigInt(Math.trunc(Number(money.total_use_spirit) || 0)) + BigInt(spirit);
+  money.total_use_spirit = typeof money.total_use_spirit === 'string' ? String(sum) : Number(sum);
+}
+
+// rndDevelopedOfRarity(): how many different parts of a rarity (the stars) have been developed.
+function rndDevelopedOfRarity(rarity) {
+  const ids = arr(SAVE.user_research).filter(r => r && r.research_type === 'FINISHED').map(r => r.ptid);
+  return Array.from(new Set(ids)).filter(id => PT_INDEX[id] && Number(PT_INDEX[id].rarity) === rarity).length;
+}
+
+// rndCreditQuests(): brings taken "develop N different parts of a rarity" quests up to date, as the game's own check
+// does: progress becomes the number developed (up to the goal) and never goes down. Quests not taken are left alone.
+// Returns [{qid, from, to, max}] for the ones that moved.
+function rndCreditQuests() {
+  const q = questData(), moved = [];
+  if (!q) return moved;
+  const param = (rows, qid, no) => { const r = arr(rows).find(x => x.qid === qid && Number(x.no) === no); return r && r.val; };
+  for (const o of q.ord) {
+    const m = questMeta().byId[o.qid];
+    if (!m || m.type !== 'QUESTTP_PARTRANDD') continue;
+    if (param(AP.questParamStr, o.qid, 0) !== 'DEVELOP' || param(AP.questParamStr, o.qid, 1) !== 'RARITY') continue;
+    const count = rndDevelopedOfRarity(Number(param(AP.questParamInt, o.qid, 0)));
+    const from = Number(o.prgnow) || 0, to = Math.min(count, Number(o.prgmax) || 0);
+    if (to <= from) continue;
+    o.prgnow = to;
+    moved.push({ qid: o.qid, from, to, max: o.prgmax });
+  }
+  return moved;
+}
+
+// rndResearch(): finishes the next step of each part, paying materials and SPLithium. It keeps the next-step entries,
+// Funshots, "Research done" and the developed-parts count in step, as the Research tab does, and also counts the
+// spending and credits research quests. Nothing changes if rndResearchCheck() has a problem.
+function rndResearch(ptids) {
+  const c = rndResearchCheck(ptids);
+  if (c.problem) return c;
+  const before = stampTotalsNow(), doneBefore = researchCountsNow();
+  for (const m of c.materials) rndTake(m.id, m.num);
+  SAVE.soul.spirit = c.tank - c.spirit;
+  for (const s of c.steps) researchFinishStep(SAVE.user_research, s.ptid, s.lvl);
+  normalizeResearchMarkers(SAVE.user_research);
+  adjustStampFromResearch(before);
+  adjustResearchDone(doneBefore);
+  rndCountSpent(c.spirit);
+  c.quests = rndCreditQuests();
+  return c;
 }
 // ==== Startup / bootstrap ====
 // This file loads last so every function and element it wires up already exists.
