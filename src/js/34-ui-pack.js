@@ -21,7 +21,7 @@ const TAB_GROUPS = [
   { id: 'items', label: 'Items', tabs: [ 'storage', 'rewards', 'bags', 'boxes', 'decals', 'stews', 'research', 'collection' ] },
   { id: 'fighters', label: 'Fighters', tabs: [ 'fighters', 'layouts', 'defense', 'quests', 'graves' ] },
   { id: 'run', label: 'Run & Floors', tabs: [ 'location', 'run', 'jackals' ] },
-  { id: 'tools', label: 'Tools', tabs: [ 'photos', 'compare', 'raw', 'jdiff' ] }
+  { id: 'tools', label: 'Tools', tabs: [ 'damage', 'photos', 'compare', 'raw', 'jdiff' ] }
 ];
 // uiGroupOf(tab) -> group id.
 function uiGroupOf(tab) { const g = TAB_GROUPS.find(x => x.tabs.includes(tab)); return g ? g.id : 'tools'; }
@@ -92,6 +92,7 @@ const UI_KEYWORDS = {
   jackals: 'jackals jackal rewards',
   stats: 'stats statistics play log counters',
   vip: 'vip express pass membership free continues renewal',
+  damage: 'damage calculator calc dps attack hit crit critical defence defense resistance weapon move rage decal hater boss tuber kill',
   compare: 'compare second save clone copy fighters between saves',
   raw: 'raw data json tree edit',
   jdiff: 'json compare diff advanced'

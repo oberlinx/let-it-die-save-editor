@@ -5,6 +5,7 @@
 //
 // Tests:
 //   1. Build check   index.html matches the src/ files (node build.js --check).
+//      Damage checks the damage calculator covers every decal type and gives sane hits (node tools/damage-test.js).
 //   2. Round trip    each save loads and, with no edits, Download writes it back exactly (see tools/lib/editor-sandbox.js).
 //   3. Save check    the editor's Save check, run on each save; its problems and warnings are listed in the report.
 //   4. Edit tests    the main edits (floor move, boss floor lock, removing pre-planned floors, End the run, Max
@@ -68,6 +69,11 @@ const md = s => String(s).replace(/\|/g, '\\|');
   try { build = { ok: true, text: execFileSync(process.execPath, [ path.join(ROOT, 'build.js'), '--check' ], { cwd: ROOT, encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'pipe' ] }).trim() }; }
   catch (e) { build = { ok: false, text: ((e.stdout || '') + (e.stderr || '')).trim() || e.message }; }
   console.log(`Build check: ${build.ok ? 'ok' : 'FAILED'} (${build.text})`);
+  // 1b. damage calculator checks (tools/damage-test.js: decal coverage, part scaling, a sanity hit per fighter)
+  let dmg;
+  try { const out = execFileSync(process.execPath, [ path.join(__dirname, 'damage-test.js') ], { cwd: ROOT, encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'pipe' ] }); dmg = { ok: true, text: out.trim().split('\n').pop() }; }
+  catch (e) { const out = ((e.stdout || '') + (e.stderr || '')).trim(); dmg = { ok: false, text: out.split('\n').filter(l => /FAIL|Error/.test(l)).slice(0, 3).join(' / ') || e.message }; }
+  console.log(`Damage checks: ${dmg.ok ? 'ok' : 'FAILED'} (${dmg.text})`);
 
   // the saves, each distinct file once
   const all = cfg.saves.flatMap(p => collectSaves(p, cfg.depth == null ? 2 : cfg.depth));
@@ -163,6 +169,7 @@ const md = s => String(s).replace(/\|/g, '\\|');
 
   L.push(`## Summary`, '', `| Test | Result |`, `|---|---|`);
   L.push(`| Build check | ${build.ok ? 'ok' : '**FAILED**'}: ${md(build.text)} |`);
+  L.push(`| Damage checks | ${dmg.ok ? 'ok' : '**FAILED**'}: ${md(dmg.text)} |`);
   L.push(`| Round trip | ${count('ok')} ok, ${count('fail') ? `**${count('fail')} failed**` : '0 failed'}, ${count('error') ? `**${count('error')} errors**` : '0 errors'}, ${count('skip')} skipped (not a save) |`);
   L.push(`| Save check | ${withLevel('problem')} save${withLevel('problem') === 1 ? '' : 's'} with problems, ${withLevel('warning')} with warnings, out of ${tested.length} |`);
   const edited = saves.filter(s => s.edits), editRuns = edited.flatMap(s => s.edits);

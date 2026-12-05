@@ -544,3 +544,40 @@
   .dicon.lead { margin-right: 6px; }
   a.diconLink { display: flex; flex: none; }
   a.diconLink:hover .dicon { outline: 1px solid var(--accent-bright); }
+
+  /* Tools > Damage calculator */
+  .dmgGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  @media (max-width: 900px) { .dmgGrid { grid-template-columns: 1fr; } }
+  .dmgCard { border: 1px solid var(--panel-border); background: var(--bg); padding: 12px; min-width: 0; }
+  .grid.dmgTight { gap: 8px; margin-bottom: 8px; }
+  .grid.dmgTight .dmgWide { grid-column: 1 / -1; }
+  .dmgStats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 8px 0; }
+  .dmgStat { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .dmgStat label { font-size: 10px; color: var(--text-dim); letter-spacing: 0.4px; }
+  .dmgStat input { width: 100%; box-sizing: border-box; }
+  .dmgStat b { font-size: 12px; }
+  .dmgHand { border: 1px solid var(--panel-border); padding: 8px; margin-bottom: 6px; }
+  .dmgHand.on { border-color: var(--accent); }
+  .dmgRadio, .dmgCheck { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; text-transform: none; letter-spacing: 0; margin-bottom: 4px; cursor: pointer; }
+  .dmgChecks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .dmgArmor { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; }
+  .dmgArmor > div { display: flex; align-items: center; gap: 6px; }
+  .dmgChip { align-items: center; line-height: 1.25; }
+  .dmgChip .dmgSt { font-size: 9.5px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.4px; }
+  .dmgChip.st-active { border-color: var(--panel-border-bright); }
+  .dmgChip.st-active .dmgSt { color: var(--good-bright); }
+  .dmgChip.st-inactive, .dmgChip.st-nodmg, .dmgChip.st-enemyonly, .dmgChip.st-playeronly { opacity: 0.7; }
+  .dmgChip.st-unknown .dmgSt { color: var(--warn); }
+  .dmgTstats { display: grid; grid-template-columns: repeat(3, auto) 1fr; gap: 6px 16px; margin-top: 8px; font-size: 12px; }
+  .dmgTstats label { display: block; font-size: 10px; color: var(--text-dim); letter-spacing: 0.4px; text-transform: uppercase; }
+  .dmgBigs { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+  .dmgBig { border: 1px solid var(--panel-border); padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+  .dmgBig label { font-size: 10px; color: var(--text-dim); letter-spacing: 0.4px; text-transform: uppercase; }
+  .dmgBig b { font-size: 18px; font-family: var(--display); }
+  .dmgBig.main { border-color: var(--accent); }
+  .dmgBig.main b { font-size: 24px; color: var(--good-bright); }
+  .dmgSteps, .dmgShare { border: 1px solid var(--panel-border); }
+  .dmgStep, .dmgShare > div { display: flex; align-items: baseline; gap: 10px; padding: 5px 10px; font-size: 12px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .dmgStep > span { flex: 1; }
+  .dmgShare > div { align-items: center; }
+  .dmgShare > div > span:nth-child(2) { flex: 1; }
