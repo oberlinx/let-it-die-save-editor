@@ -3,7 +3,7 @@
 // blockBlueprints(): HTML skeleton for the Research tab (filter, bulk actions, PS-only toggle, sub-tabs).
 // The blueprint list itself is filled in by the Research wire/render code elsewhere.
 function blockBlueprints() {
-  return `<section class="block">\n    <div class="block-head">\n      <div><div class="eyebrow">Chokufunsha</div><h2>Research</h2></div>\n    </div>\n    <div class="block-body">\n      <div class="toolbar">\n        <input type="text" id="bp-filter" placeholder="Filter by name..." style="flex:1; max-width:320px; background:var(--bg); border:1px solid var(--panel-border); color:var(--text); padding:7px 8px; font-family:var(--mono);">\n        <button class="subtle" id="bp-max-all">Max all visible research</button>\n        <button class="subtle" id="bp-plus5-all" title="In-game +5. Normal parts max out at +4; Uncap parts get +5. Earlier parts in the same chain are maxed.">Set all visible research to +5</button>\n        <button class="subtle" id="bp-remove-all">Remove all</button>\n        <label style="display:flex; align-items:center; gap:4px; font-size:11.5px;" title="PlayStation-only blueprints (master_part.platform 1). A PC game only has them if it has been modded to include them."><input type="checkbox" id="bp-include-ps"> Include PS-only ${psLabelNote()}</label>\n        <div class="count" id="bp-count"></div>\n      </div>\n      <div id="bp-suspicious-summary" style="font-size:12px; color:var(--warn); margin-bottom:8px;"></div>\n      <div class="tabbar" id="bp-subtabs" style="margin-bottom:12px;"></div>\n      <div id="bp-slot-content"></div>\n      ${stampBlockHtml()}\n    </div>\n  </section>`;
+  return `<section class="block">\n    <div class="block-head">\n      <div><div class="eyebrow">Chokufunsha</div><h2>Research</h2></div>\n    </div>\n    <div class="block-body">\n      <div class="toolbar">\n        <input type="text" id="bp-filter" placeholder="Filter by name..." style="flex:1; max-width:320px; background:var(--bg); border:1px solid var(--panel-border); color:var(--text); padding:7px 8px; font-family:var(--mono);">\n        <button class="subtle" id="bp-max-all">Max all visible research</button>\n        <button class="subtle" id="bp-plus5-all" title="In-game +5. Normal parts max out at +4; Uncap parts get +5. Earlier parts in the same chain are maxed.">Set all visible research to +5</button>\n        <button class="subtle" id="bp-remove-all">Remove all</button>\n        <label style="display:flex; align-items:center; gap:4px; font-size:11.5px;" title="PlayStation-only blueprints (master_part.platform 1). A PC game only has them if it has been modded to include them."><input type="checkbox" id="bp-include-ps"> Include PS-only ${psLabelNote()}</label>\n        <div class="count" id="bp-count"></div>\n      </div>\n      <div class="toolbar rtRow" id="rt-row"></div>\n      <div id="rt-preview" class="rtPreview" style="display:none;"></div>\n      <div id="bp-suspicious-summary" style="font-size:12px; color:var(--warn); margin-bottom:8px;"></div>\n      <div class="tabbar" id="bp-subtabs" style="margin-bottom:12px;"></div>\n      <div id="bp-slot-content"></div>\n      ${stampBlockHtml()}\n    </div>\n  </section>`;
 }
 
 // ==== Research / Blueprints: part classification helpers ====
@@ -265,15 +265,15 @@ function armorSkinsUnlocked(research) {
 // Blueprints the game knows about but that aren't developed (no FINISHED entry), as the game writes them:
 // (full explanation of the two research_type values follows in the original notes)
 // Blueprints the game knows about but that aren't developed (no FINISHED entry), as the game writes them:
-//   research_type 'MAP' -- a blueprint analysed at Choku-Funsha, ready for R&D ("known")
-//   research_type ''    -- an unrevealed ("???") blueprint picked up but not analysed yet
+//   research_type 'MAP' -- a blueprint analyzed at Choku-Funsha, ready for R&D ("known")
+//   research_type ''    -- an unrevealed ("???") blueprint picked up but not analyzed yet
 // Both are one entry at lvl 1 on the first part of a chain (seen in a save with 100 MAP and 11 unrevealed).
 // The list shows them with a badge; unticking a part that was one of these when the save was loaded puts
 // the game's entry back instead of forgetting the blueprint.
 // ptid -> array of raw 'MAP' / '' research entries as they were when the save loaded (snapshot, deep copies).
 // setUnlocked() restores these when a developed blueprint is un-ticked. Set at load (line ~1773).
 let RESEARCH_KNOWN = new Map();
-// research_type values meaning 'known, not developed': 'MAP' = analysed, '' = unrevealed.
+// research_type values meaning 'known, not developed': 'MAP' = analyzed, '' = unrevealed.
 const RESEARCH_KNOWN_TYPES = new Set([ 'MAP', '' ]);
 // researchKnownSnapshot(research): Map(ptid -> deep-copied MAP/'' entries) from the given research array.
 function researchKnownSnapshot(research) {
@@ -295,7 +295,7 @@ function researchKnownState(research, ptid) {
   return st;
 }
 // Tooltip/badge text for the two researchKnownState values.
-const RESEARCH_KNOWN_LABEL = { known: 'blueprint known, not developed', unrevealed: 'unrevealed blueprint (not analysed)' };
+const RESEARCH_KNOWN_LABEL = { known: 'blueprint known, not developed', unrevealed: 'unrevealed blueprint (not analyzed)' };
 
 // normalizeResearchMarkers(research, found, skip): rebuilds the game's "next research" marker entries
 // (LEVELUP / REMODEL) for every researchable part so they agree with the FINISHED ladders. Mutates the
@@ -403,6 +403,8 @@ function wireBlueprints() {
   const research = SAVE.user_research;
   // flag set whenever entries are removed/rewritten so renderList re-runs normalizeResearchMarkers
   let researchDirty = false;
+  // the "Level known research" row's redraw (46-research-tiers.js); set before the first renderList
+  let tiersRefresh = null;
   // best = the FINISHED entry with the highest lvl for ptid, or null
   function entryFor(ptid) {
     let best = null;
@@ -503,7 +505,7 @@ function wireBlueprints() {
         const e = entryFor(p.id);
         const maxLvl = maxPartLevel(p);
         const dispMax = maxDisplayLevel(p);
-        return `<div class="listRow">\n                  <input type="checkbox" data-bp="${p.id}" ${unlocked ? 'checked' : ''}>\n                  <div class="name">${partIcon(p.id, 30)}${escapeHtml(p.name)} ${p.is_limitbreak ? '<span class="badge lb">Uncap · in-game +' + dispMax + '</span>' : `<span class="badge">in-game +${dispMax}</span>`} ${!unlocked && researchKnownState(research, p.id) ? `<span class="badge" style="border-color:var(--accent);" title="The game has this blueprint: ${researchKnownState(research, p.id) === 'known' ? 'analysed, waiting for R&amp;D' : 'picked up but not analysed yet'}. Ticking it develops it (+0); unticking it again puts it back to this.">${RESEARCH_KNOWN_LABEL[researchKnownState(research, p.id)]}</span>` : ''} ${isPsOnlyPart(p.id) ? '<span class="badge" title="PlayStation-only; a PC game needs to be modded to have it">PS only</span>' : ''} ${armorSkinCapable(p) ? (armorSkinUnlocked(research, p.id) ? '<span class="badge" title="Researched to +4 or more, so the game offers it as an Armor Skin">skin unlocked</span>' : '<span class="badge" style="opacity:.55;" title="Researching this to +4 unlocks it as an Armor Skin">skin at +4</span>') : ''} ${hasNoBlueprint(p.id) ? '<span class="badge" style="background:var(--accent); color:#fff;">(THIS HAS NO BLUEPRINT)</span>' : ''}</div>\n                  ${unlocked ? `<span style="font-size:11px; color:var(--text-dim);">+</span><input type="number" class="bp-level" data-bp-level="${p.id}" min="${minDisplayLevel(p)}" max="${dispMax}" value="${displayFromRaw(p, e ? e.lvl : 1)}" style="width:60px;" title="In-game level, +${minDisplayLevel(p)} to +${dispMax}">` : ''}\n                  ${rndResearchPin(p.id, !!e && e.lvl >= maxLvl)}<div class="id">${p.id}</div>\n                </div>`;
+        return `<div class="listRow">\n                  <input type="checkbox" data-bp="${p.id}" ${unlocked ? 'checked' : ''}>\n                  <div class="name">${partIcon(p.id, 30)}${escapeHtml(p.name)} ${p.is_limitbreak ? '<span class="badge lb">Uncap · in-game +' + dispMax + '</span>' : `<span class="badge">in-game +${dispMax}</span>`} ${!unlocked && researchKnownState(research, p.id) ? `<span class="badge" style="border-color:var(--accent);" title="The game has this blueprint: ${researchKnownState(research, p.id) === 'known' ? 'analyzed, waiting for R&amp;D' : 'picked up but not analyzed yet'}. Ticking it develops it (+0); unticking it again puts it back to this.">${RESEARCH_KNOWN_LABEL[researchKnownState(research, p.id)]}</span>` : ''} ${isPsOnlyPart(p.id) ? '<span class="badge" title="PlayStation-only; a PC game needs to be modded to have it">PS only</span>' : ''} ${armorSkinCapable(p) ? (armorSkinUnlocked(research, p.id) ? '<span class="badge" title="Researched to +4 or more, so the game offers it as an Armor Skin">skin unlocked</span>' : '<span class="badge" style="opacity:.55;" title="Researching this to +4 unlocks it as an Armor Skin">skin at +4</span>') : ''} ${hasNoBlueprint(p.id) ? '<span class="badge" style="background:var(--accent); color:#fff;">(THIS HAS NO BLUEPRINT)</span>' : ''}</div>\n                  ${unlocked ? `<span style="font-size:11px; color:var(--text-dim);">+</span><input type="number" class="bp-level" data-bp-level="${p.id}" min="${minDisplayLevel(p)}" max="${dispMax}" value="${displayFromRaw(p, e ? e.lvl : 1)}" style="width:60px;" title="In-game level, +${minDisplayLevel(p)} to +${dispMax}">` : ''}\n                  ${rndResearchPin(p.id, !!e && e.lvl >= maxLvl)}<div class="id">${p.id}</div>\n                </div>`;
       }).join('')}\n            </div>\n          </div>`).join('');
     }
     document.getElementById('bp-slot-content').innerHTML = renderSlotGroup(researchSubTab);
@@ -546,7 +548,16 @@ function wireBlueprints() {
         renderList(document.getElementById('bp-filter').value);
       });
     });
+    // the tier row follows the list: an open preview closes when what it was made from changed, Undo checks it still applies
+    if (tiersRefresh) tiersRefresh();
   }
+  // "Level known research": same parts as Max all (open sub-tab + name filter)
+  tiersRefresh = wireResearchTiers({
+    research,
+    rerender: () => renderList(document.getElementById('bp-filter').value),
+    shown: () => { const filter = document.getElementById('bp-filter').value; return blueprintableParts().filter(p => (!filter || norm(p.name).includes(norm(filter))) && partSlotLabel(p) === researchSubTab); },
+    slot: () => researchSubTab
+  });
   // initial render and the remaining one-time handlers
   renderList('');
   wireStamp();
@@ -554,7 +565,7 @@ function wireBlueprints() {
   // 'include PS-only' checkbox shared with RESEARCH_FORM so other code can read it
   const psBox = document.getElementById('bp-include-ps');
   psBox.checked = RESEARCH_FORM.includePs;
-  psBox.addEventListener('change', () => { RESEARCH_FORM.includePs = psBox.checked; toast(psBox.checked ? `Max all / +5 now include PS-only blueprints${isPsSave() ? '' : ' (only for PC games modded to have them)'}` : 'Max all / +5 skip PS-only blueprints again'); });
+  psBox.addEventListener('change', () => { RESEARCH_FORM.includePs = psBox.checked; if (tiersRefresh) tiersRefresh(); toast(psBox.checked ? `Max all / +5 now include PS-only blueprints${isPsSave() ? '' : ' (only for PC games modded to have them)'}` : 'Max all / +5 skip PS-only blueprints again'); });
   // Max all: fully research every visible (current sub-tab + filter) allowed part, including earlier parts of its chain
   document.getElementById('bp-max-all').addEventListener('click', () => {
     const filter = document.getElementById('bp-filter').value;

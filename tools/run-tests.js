@@ -7,6 +7,8 @@
 //   1. Build check   index.html matches the src/ files (node build.js --check).
 //      R&D checks the R&D cost formulas and material totals (node tools/rnd-test.js).
 //      Damage checks the damage calculator covers every decal type and gives sane hits (node tools/damage-test.js).
+//      Level known research checks the Research tab's tier button: every tier and Uncap level on every slot, PS-only
+//               handling, the preview's numbers, download and reload, and modded chains (node tools/research-tiers-test.js).
 //   2. Round trip    each save loads and, with no edits, Download writes it back exactly (see tools/lib/editor-sandbox.js).
 //   3. Save check    the editor's Save check, run on each save; its problems and warnings are listed in the report.
 //   4. Edit tests    the main edits (floor move, boss floor lock, removing pre-planned floors, End the run, Max
@@ -81,6 +83,12 @@ const md = s => String(s).replace(/\|/g, '\\|');
   try { const out = execFileSync(process.execPath, [ path.join(__dirname, 'rnd-test.js') ], { cwd: ROOT, encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'pipe' ] }); rnd = { ok: true, text: out.trim().split('\n').pop() }; }
   catch (e) { const out = ((e.stdout || '') + (e.stderr || '')).trim(); rnd = { ok: false, text: out.split('\n').filter(l => /FAIL|Error/.test(l)).slice(0, 3).join(' / ') || e.message }; }
   console.log(`R&D checks: ${rnd.ok ? 'ok' : 'FAILED'} (${rnd.text})`);
+
+  // 1d. "Level known research" checks (tools/research-tiers-test.js: tiers, Uncap levels, PS-only, modded chains)
+  let tiers;
+  try { const out = execFileSync(process.execPath, [ path.join(__dirname, 'research-tiers-test.js') ], { cwd: ROOT, encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'pipe' ] }); tiers = { ok: true, text: out.trim().split('\n').pop() }; }
+  catch (e) { const out = ((e.stdout || '') + (e.stderr || '')).trim(); tiers = { ok: false, text: out.split('\n').filter(l => /FAIL|Error/.test(l)).slice(0, 3).join(' / ') || e.message }; }
+  console.log(`Level known research checks: ${tiers.ok ? 'ok' : 'FAILED'} (${tiers.text})`);
 
   // the saves, each distinct file once
   const all = cfg.saves.flatMap(p => collectSaves(p, cfg.depth == null ? 2 : cfg.depth));
@@ -178,6 +186,7 @@ const md = s => String(s).replace(/\|/g, '\\|');
   L.push(`| Build check | ${build.ok ? 'ok' : '**FAILED**'}: ${md(build.text)} |`);
   L.push(`| Damage checks | ${dmg.ok ? 'ok' : '**FAILED**'}: ${md(dmg.text)} |`);
   L.push(`| R&D checks | ${rnd.ok ? 'ok' : '**FAILED**'}: ${md(rnd.text)} |`);
+  L.push(`| Level known research checks | ${tiers.ok ? 'ok' : '**FAILED**'}: ${md(tiers.text)} |`);
   L.push(`| Round trip | ${count('ok')} ok, ${count('fail') ? `**${count('fail')} failed**` : '0 failed'}, ${count('error') ? `**${count('error')} errors**` : '0 errors'}, ${count('skip')} skipped (not a save) |`);
   L.push(`| Save check | ${withLevel('problem')} save${withLevel('problem') === 1 ? '' : 's'} with problems, ${withLevel('warning')} with warnings, out of ${tested.length} |`);
   const edited = saves.filter(s => s.edits), editRuns = edited.flatMap(s => s.edits);
@@ -248,7 +257,7 @@ const md = s => String(s).replace(/\|/g, '\\|');
   const out = path.join(REPORTS, `report-${stamp}.md`);
   fs.writeFileSync(out, L.join('\n'));
   fs.copyFileSync(out, path.join(REPORTS, 'latest.md'));
-  const failedAny = !build.ok || !rnd.ok || bad.length || editBad.length || cf;
+  const failedAny = !build.ok || !rnd.ok || !tiers.ok || bad.length || editBad.length || cf;
   console.log(`\n${failedAny ? 'Some tests FAILED.' : 'All tests passed.'} Report: ${path.relative(ROOT, out)} (also test-reports/latest.md)`);
   console.log('To share it with Claude, attach test-reports/latest.md in the chat (type @ and pick the file).');
   process.exit(failedAny ? 1 : 0);
