@@ -31,7 +31,7 @@ const SCENARIOS = [
   },
   {
     // the tier row: picks, preview, Show details, Confirm, Undo (back to exactly before), then Undo gone after another research edit
-    name: 'Research: Level known research (Uncap +12, Undo, then Tier 2)',
+    name: 'Research: Level known research (Include, Uncap +12, Undo, then Tier 2)',
     tab: 'research',
     applies: () => !!SAVE && !!document.getElementById('rt-tier'),
     apply: async () => {
@@ -48,6 +48,20 @@ const SCENARIOS = [
       await pick('rt-uncap', '');
       if ($('rt-why').textContent !== 'Pick an Uncap level') throw new Error('expected "Pick an Uncap level", got "' + $('rt-why').textContent + '"');
       await pick('rt-uncap', '12');
+      // Include: "Skip single-tier gear"; the line under the row and the preview must agree on what's left out
+      await pick('rt-len', '2');
+      const note = $('rt-len-note').textContent, left = (note.match(/^Leaves out (\d+) /) || [])[1];
+      if (!left && !/^No known /.test(note)) throw new Error('unexpected Include note: ' + note);
+      if (!$('rt-go').disabled) {
+        $('rt-go').click(); await __T.sleep(10);
+        const t = $('rt-preview').textContent;
+        if (left && !t.includes(left + ' weapon' + (left === '1' ? '' : 's') + ' left out (single-tier)')) throw new Error('the preview does not say the ' + left + ' left out: ' + t.slice(0, 200));
+        if (!left && /left out \(single-tier\)/.test(t)) throw new Error('the preview lists single-tier gear the note says is not there');
+        // changing Include closes the preview
+        await pick('rt-len', '1');
+        if (shown($('rt-preview'))) throw new Error('the preview stayed open after Include changed');
+      } else await pick('rt-len', '1');
+      if (!/^Includes every /.test($('rt-len-note').textContent)) throw new Error('Include "All" note: ' + $('rt-len-note').textContent);
       if ($('rt-go').disabled) return { skip: 'nothing to level on the Weapon list: ' + $('rt-why').textContent };
       const keep = JSON.stringify([ SAVE.user_research, SAVE.soul.researchstamp, SAVE.playlog && SAVE.playlog[0] && SAVE.playlog[0].base ]);
       $('rt-go').click(); await __T.sleep(10);
@@ -65,7 +79,7 @@ const SCENARIOS = [
       if (JSON.stringify([ SAVE.user_research, SAVE.soul.researchstamp, SAVE.playlog && SAVE.playlog[0] && SAVE.playlog[0].base ]) !== keep) throw new Error('Undo did not put research, Funshots and counters back exactly');
       if (shown($('rt-undo'))) throw new Error('Undo still shown after use');
       // the picks are remembered; now Tier 2, and Undo must go once something else edits research
-      if ($('rt-tier').value !== 'U' || $('rt-uncap').value !== '12') throw new Error('the picks were not kept');
+      if ($('rt-tier').value !== 'U' || $('rt-uncap').value !== '12' || $('rt-len').value !== '1') throw new Error('the picks were not kept');
       await pick('rt-tier', '2');
       if (shown($('rt-uncap'))) throw new Error('the Uncap level list stayed for Tier 2');
       if ($('rt-go').disabled) return { label: 'Uncap +12 applied and undone (Tier 2: ' + $('rt-why').textContent + ')' };
@@ -77,7 +91,7 @@ const SCENARIOS = [
         box.click(); await __T.sleep(20);
         if (shown($('rt-undo'))) throw new Error('Undo still offered after another research edit');
       }
-      return { label: 'Uncap +12 applied and undone, then Tier 2' };
+      return { label: `Include note "${note.slice(0, 40)}…", Uncap +12 applied and undone, then Tier 2` };
     },
     probe: () => { const m = {}; for (const r of arr(SAVE.user_research)) if (r.research_type === 'FINISHED') m[r.ptid] = Math.max(m[r.ptid] || 0, Number(r.lvl) || 0); return m; }
   },

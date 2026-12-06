@@ -15,6 +15,8 @@
 //      - the preview's Funshot / counter changes are what applying it really does
 //    plus the name filter (a shown part's later tiers stay), a second press changes nothing, and the edited save
 //    downloads, reads back and loads again with its research intact and no new Save check problem or warning.
+//    "Include:" (chain length): for every pick and every choice, the chains with fewer tiers are left out whole (Uncap
+//    included), everything else is exactly what "All weapons and armor" does, and the line under the row agrees.
 // 3. Modded masters.db (made in memory): a 5th tier, a tier inserted mid-chain (gap filled), a tier with a +9 max,
 //    a looping / dangling chain and a chain with two Uncap parts (left alone).
 // masters.db comes from tools/tests.config.json ("masters"), or the LID_MASTERS environment variable when set.
@@ -83,6 +85,24 @@ var __rt = {
     if (n.developed + n.raised + n.uncap !== plan.changes.length) errs.push(label + 'counts do not add up');
     return { errs, plan };
   },
+  // "Include:" k against "All" (k = 1): left-out chains untouched, the rest identical, the note and counts agree
+  lenCheck(slot, tier, uncap, k) {
+    const errs = [], c = rtChains(), shown = this.slotParts(slot), research = SAVE.user_research, label = slot + ' ' + (tier === 'U' ? 'Uncap +' + uncap : 'Tier ' + tier) + ' len ' + k + ': ';
+    const all = rtPlan(research, shown, tier, uncap, 1), some = rtPlan(research, shown, tier, uncap, k);
+    const short = id => c.byPart.get(id).normals.length < k;
+    const want = all.changes.filter(ch => !short(ch.ptid)).map(ch => ch.ptid + '>' + ch.to).sort(), got = some.changes.map(ch => ch.ptid + '>' + ch.to).sort();
+    if (JSON.stringify(want) !== JSON.stringify(got)) errs.push(label + 'changes differ from All minus the left-out chains');
+    for (const ch of some.changes) if (short(ch.ptid)) errs.push(label + PT_INDEX[ch.ptid].name + ' changed though its chain is left out');
+    const lo = rtLeftOut(research, shown, k);
+    if (JSON.stringify(lo) !== JSON.stringify(some.leftOut)) errs.push(label + 'left-out list differs from the note\'s');
+    if (some.counts.left !== lo.length) errs.push(label + 'left-out count ' + some.counts.left + ' vs ' + lo.length);
+    for (const r of lo) if (c.byPart.get(r).normals.length >= k) errs.push(label + r + ' left out but has enough tiers');
+    const note = rtLenNote(research, shown, k, slot);
+    if (k > 1 && lo.length && !note.startsWith('Leaves out ' + lo.length + ' ')) errs.push(label + 'note says: ' + note);
+    if (k > 1 && !lo.length && !note.startsWith('No known')) errs.push(label + 'note says: ' + note);
+    if (k === 1 && !note.startsWith('Includes every')) errs.push(label + 'note says: ' + note);
+    return errs;
+  },
   // the preview's side effects against really applying it to SAVE (restored afterwards)
   sideEffects(slot, tier, uncap) {
     const errs = [], research = SAVE.user_research;
@@ -126,12 +146,14 @@ true`;
   ch.maxTiers >= 4 ? ok(`Tier list runs to ${ch.maxTiers}`) : fail(`Tier list runs to ${ch.maxTiers}`);
   ch.uncap[0] >= 1 && ch.uncap[1] > ch.uncap[0] ? ok(`Uncap levels +${ch.uncap[0]}..+${ch.uncap[1]}`) : fail(`Uncap level range ${ch.uncap}`);
   if (ch.landmine) ch.landmine.length === 1 ? ok('Landmine chain stops at its dangling link') : fail('Landmine chain: ' + ch.landmine.join(', '));
-  const picks = JSON.parse(JSON.stringify(ed.run(`(() => { const out = {}; RT_PICK = { tier: '', uncap: '' }; out.blank = Object.assign({}, rtPickValid());
-    RT_PICK = { tier: String(rtChains().maxTiers + 1), uncap: '999' }; out.bad = Object.assign({}, rtPickValid());
-    RT_PICK = { tier: 'U', uncap: '12' }; out.good = Object.assign({}, rtPickValid()); return out; })()`)));
-  picks.blank.tier === '' && picks.blank.uncap === '' ? ok('both lists start blank') : fail('lists do not start blank: ' + JSON.stringify(picks.blank));
-  picks.bad.tier === '' && picks.bad.uncap === '' ? ok('a pick this masters.db does not offer goes blank') : fail('bad pick kept: ' + JSON.stringify(picks.bad));
-  picks.good.tier === 'U' && picks.good.uncap === '12' ? ok('a valid pick is kept') : fail('valid pick lost: ' + JSON.stringify(picks.good));
+  const picks = JSON.parse(JSON.stringify(ed.run(`(() => { const out = { start: Object.assign({}, RT_PICK) }; RT_PICK = { tier: '', uncap: '', len: RT_LEN_DEFAULT }; out.blank = Object.assign({}, rtPickValid());
+    RT_PICK = { tier: String(rtChains().maxTiers + 1), uncap: '999', len: '99' }; out.bad = Object.assign({}, rtPickValid());
+    RT_PICK = { tier: 'U', uncap: '12', len: '3' }; out.good = Object.assign({}, rtPickValid()); out.options = rtLenOptions(); return out; })()`)));
+  picks.start.tier === '' && picks.start.uncap === '' && picks.start.len === '2' ? ok('Tier and Uncap level start blank, Include starts on "Skip single-tier gear"') : fail('start picks: ' + JSON.stringify(picks.start));
+  picks.bad.tier === '' && picks.bad.uncap === '' && picks.bad.len === '2' ? ok('a pick this masters.db does not offer goes back to its default') : fail('bad pick kept: ' + JSON.stringify(picks.bad));
+  picks.good.tier === 'U' && picks.good.uncap === '12' && picks.good.len === '3' ? ok('a valid pick is kept') : fail('valid pick lost: ' + JSON.stringify(picks.good));
+  const optText = picks.options.map(o => o[1]).join(' | ');
+  optText === [ 'All weapons and armor', 'Skip single-tier gear', ...Array.from({ length: ch.maxTiers - 2 }, (_, i) => i + 3 === ch.maxTiers ? `Only gear with all ${i + 3} tiers` : `Only gear with ${i + 3}+ tiers`) ].join(' | ') ? ok('Include choices: ' + optText) : fail('Include choices: ' + optText);
 
   console.log('Saves');
   const given = process.argv.slice(2);
@@ -154,7 +176,7 @@ true`;
   for (const f of chosen) {
     if (!await ed.loadSave(f)) continue;
     ed.pageErrors.length = 0;
-    if (f === chosen[0]) ed.run('RT_PICK.tier') === 'U' && ed.run('RT_PICK.uncap') === '12' ? ok('picks are kept when a save is loaded') : fail('picks were reset by loading a save');
+    if (f === chosen[0]) ed.run('RT_PICK.tier') === 'U' && ed.run('RT_PICK.uncap') === '12' && ed.run('RT_PICK.len') === '3' ? ok('picks are kept when a save is loaded') : fail('picks were reset by loading a save');
     const meta = ed.run('({ ps: isPsSave(), box: RESEARCH_FORM.includePs, map: arr(SAVE.user_research).filter(r => r.research_type === "MAP").length, un: arr(SAVE.user_research).filter(r => r.research_type === "").length })');
     console.log(` ${path.basename(path.dirname(f))}/${path.basename(f)} (${meta.ps ? 'PlayStation' : 'PC'}, ${meta.map} analyzed, ${meta.un} unrevealed)`);
     meta.box === meta.ps ? ok(`"Include PS-only" starts ${meta.box ? 'ticked' : 'unticked'} on a ${meta.ps ? 'PlayStation' : 'PC'} save`) : fail(`"Include PS-only" starts ${meta.box ? 'ticked' : 'unticked'} on a ${meta.ps ? 'PlayStation' : 'PC'} save`);
@@ -170,6 +192,11 @@ true`;
       check(`${ps ? 'PS-only included' : 'PS-only left out'}: every slot x every tier and Uncap level (${r.tot.changes} part changes, ${r.tot.developed} analyzed developed)`, r.errs);
     }
     ed.run(`RESEARCH_FORM.includePs = ${meta.box}`);
+    const lens = JSON.parse(JSON.stringify(ed.run(`(() => { const c = rtChains(), errs = [], tot = {}; for (const slot of [ 'Weapon', 'Head', 'Chest (TOPS)', 'Pants (BTM)' ]) {
+        for (let k = 1; k <= c.maxTiers; k++) { tot[k] = (tot[k] || 0) + rtLeftOut(SAVE.user_research, __rt.slotParts(slot), k).length;
+          for (const [ tier, unc ] of [ ...Array.from({ length: c.maxTiers }, (_, i) => [ String(i + 1), 0 ]), [ 'U', c.uncapMin ], [ 'U', c.uncapMax ] ]) errs.push(...__rt.lenCheck(slot, tier, unc, k)); } }
+      return { errs, tot }; })()`)));
+    check(`Include: every choice x every pick leaves out only shorter chains, whole (left out per choice: ${Object.entries(lens.tot).map(([ k, n ]) => k + ':' + n).join(' ')})`, lens.errs);
     // name filter: show only the first tier of a known chain; its later tiers stay
     const flt = JSON.parse(JSON.stringify(ed.run(`(() => { const c = rtChains(), st = rtState(SAVE.user_research);
       const info = [ ...new Set(c.byPart.values()) ].find(i => !i.unusual && i.normals.length >= 3 && rtKnownChain(st, i) && i.normals.every(isResearchBulkAllowed) && (st.top.get(i.normals[0]) || 0) < maxPartLevel(PT_INDEX[i.normals[0]]));
@@ -219,7 +246,7 @@ true`;
       const slot = partSlotLabel(PT_INDEX[base.root]);
       // (a) a 5th tier between tier 4 and Uncap, with a +9 max
       addPart('PT_TEST_TIER5', t4, unc, { reflvllmt: 10 }); setNext(t4, 'PT_TEST_TIER5'); reset();
-      const c1 = rtChains(); out.maxTiers = c1.maxTiers;
+      const c1 = rtChains(); out.maxTiers = c1.maxTiers; out.lastOption = rtLenOptions().pop()[1];
       if (c1.byPart.get(base.root).normals.length !== base.normals.length + 1) errs.push('5th tier not in the chain');
       // known chain: develop the root
       SAVE.user_research = SAVE.user_research.filter(r => !base.ids.includes(r.ptid) && r.ptid !== 'PT_TEST_TIER5');
@@ -259,6 +286,7 @@ true`;
     if (m.skip) ok('no 4-tier chain with Uncap in this masters.db, skipped');
     else {
       m.maxTiers === ch.maxTiers + 1 ? ok(`an added tier shows up as Tier ${m.maxTiers}`) : fail(`Tier list after adding a tier: ${m.maxTiers}`);
+      m.lastOption === `Only gear with all ${m.maxTiers} tiers` ? ok(`and Include offers "${m.lastOption}"`) : fail('last Include choice: ' + m.lastOption);
       check('added tier at its own max (+9), mid-chain gap filled, a higher Uncap never lowered, loop / dangling link safe, two-Uncap chain left alone', m.errs);
     }
     const back = ed.run('rtChains().maxTiers');

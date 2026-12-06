@@ -473,6 +473,8 @@
   .rtRow .rtSel, .rtRow button { box-sizing: border-box; height: 28px; }
   .rtSel { background: var(--bg); border: 1px solid var(--panel-border); color: var(--text); padding: 4px 8px; font-family: var(--mono); font-size: 11.5px; }
   .rtWhy { font-size: 11px; color: var(--text-faint); }
+  .rtLenWrap { display: inline-flex; gap: 8px; align-items: center; margin-left: 8px; white-space: nowrap; }
+  .rtLenNote { font-size: 11px; color: var(--text-dim); margin: -4px 0 10px; }
   .rtPreview { border: 1px solid var(--panel-border-bright); border-left: 3px solid var(--accent); background: var(--bg-raised); padding: 10px 12px; margin: 0 0 12px; font-size: 12px; }
   .rtPreview h3 { font-size: 12.5px; margin: 0 0 6px; font-family: var(--mono); }
   .rtPreview ul { margin: 0 0 8px; padding-left: 18px; line-height: 1.6; }
@@ -5296,7 +5298,7 @@ function wireAutocomplete(input, dropEl, category, onPick, ptType, levelInputId,
 // blockBlueprints(): HTML skeleton for the Research tab (filter, bulk actions, PS-only toggle, sub-tabs).
 // The blueprint list itself is filled in by the Research wire/render code elsewhere.
 function blockBlueprints() {
-  return `<section class="block">\n    <div class="block-head">\n      <div><div class="eyebrow">Chokufunsha</div><h2>Research</h2></div>\n    </div>\n    <div class="block-body">\n      <div class="toolbar">\n        <input type="text" id="bp-filter" placeholder="Filter by name..." style="flex:1; max-width:320px; background:var(--bg); border:1px solid var(--panel-border); color:var(--text); padding:7px 8px; font-family:var(--mono);">\n        <button class="subtle" id="bp-max-all">Max all visible research</button>\n        <button class="subtle" id="bp-plus5-all" title="In-game +5. Normal parts max out at +4; Uncap parts get +5. Earlier parts in the same chain are maxed.">Set all visible research to +5</button>\n        <button class="subtle" id="bp-remove-all">Remove all</button>\n        <label style="display:flex; align-items:center; gap:4px; font-size:11.5px;" title="PlayStation-only blueprints (master_part.platform 1). A PC game only has them if it has been modded to include them."><input type="checkbox" id="bp-include-ps"> Include PS-only ${psLabelNote()}</label>\n        <div class="count" id="bp-count"></div>\n      </div>\n      <div class="toolbar rtRow" id="rt-row"></div>\n      <div id="rt-preview" class="rtPreview" style="display:none;"></div>\n      <div id="bp-suspicious-summary" style="font-size:12px; color:var(--warn); margin-bottom:8px;"></div>\n      <div class="tabbar" id="bp-subtabs" style="margin-bottom:12px;"></div>\n      <div id="bp-slot-content"></div>\n      ${stampBlockHtml()}\n    </div>\n  </section>`;
+  return `<section class="block">\n    <div class="block-head">\n      <div><div class="eyebrow">Chokufunsha</div><h2>Research</h2></div>\n    </div>\n    <div class="block-body">\n      <div class="toolbar">\n        <input type="text" id="bp-filter" placeholder="Filter by name..." style="flex:1; max-width:320px; background:var(--bg); border:1px solid var(--panel-border); color:var(--text); padding:7px 8px; font-family:var(--mono);">\n        <button class="subtle" id="bp-max-all">Max all visible research</button>\n        <button class="subtle" id="bp-plus5-all" title="In-game +5. Normal parts max out at +4; Uncap parts get +5. Earlier parts in the same chain are maxed.">Set all visible research to +5</button>\n        <button class="subtle" id="bp-remove-all">Remove all</button>\n        <label style="display:flex; align-items:center; gap:4px; font-size:11.5px;" title="PlayStation-only blueprints (master_part.platform 1). A PC game only has them if it has been modded to include them."><input type="checkbox" id="bp-include-ps"> Include PS-only ${psLabelNote()}</label>\n        <div class="count" id="bp-count"></div>\n      </div>\n      <div class="toolbar rtRow" id="rt-row"></div>\n      <div id="rt-len-note" class="rtLenNote"></div>\n      <div id="rt-preview" class="rtPreview" style="display:none;"></div>\n      <div id="bp-suspicious-summary" style="font-size:12px; color:var(--warn); margin-bottom:8px;"></div>\n      <div class="tabbar" id="bp-subtabs" style="margin-bottom:12px;"></div>\n      <div id="bp-slot-content"></div>\n      ${stampBlockHtml()}\n    </div>\n  </section>`;
 }
 
 // ==== Research / Blueprints: part classification helpers ====
@@ -24097,11 +24099,18 @@ function rndResearch(ptids) {
 // Chains come from the loaded masters.db (nextptid links), so modded or added tiers are picked up: the Tier list runs to
 // the longest chain, and the Uncap level list covers the Uncap parts' own ranges.
 //
+// "Include:" (chain length) leaves out chains with fewer normal tiers than picked; the default skips single-tier gear
+// (TDM weapons, Jackal D gear, Hell / Napalm armor, masks N...), which any tier pick would otherwise max. A line under
+// the row says how many and which ones, before anything is pressed. Uncap never counts as a tier, and a chain left out
+// is left out whole, Uncap part included.
+//
 // The first click shows a preview (what happens, with the Funshot / Armor Skin / counter changes and a "Show details"
 // list); Confirm applies it. One step of Undo stays until the next research edit or the next save load.
 
-// Picks kept until the page closes (memory only). Both start blank.
-let RT_PICK = { tier: '', uncap: '' };
+// Picks kept until the page closes (memory only). Tier and Uncap level start blank; len (the "Include:" choice, the
+// fewest normal tiers a chain needs) starts at 2 = skip single-tier gear.
+const RT_LEN_DEFAULT = '2';
+let RT_PICK = { tier: '', uncap: '', len: RT_LEN_DEFAULT };
 // The open preview ({ key, plan, details }) or null. Any change to the picks, sub-tab, filter or PS box closes it.
 let RT_PREVIEW = null;
 // One-step undo: snapshot taken right before Confirm, plus a fingerprint of what Confirm left. Dropped when the
@@ -24169,7 +24178,43 @@ function rtPickValid() {
   if (RT_PICK.tier && RT_PICK.tier !== 'U' && !(Number(RT_PICK.tier) >= 1 && Number(RT_PICK.tier) <= c.maxTiers)) RT_PICK.tier = '';
   if (RT_PICK.tier === 'U' && !c.uncapMax) RT_PICK.tier = '';
   if (RT_PICK.uncap && !(Number(RT_PICK.uncap) >= c.uncapMin && Number(RT_PICK.uncap) <= c.uncapMax)) RT_PICK.uncap = '';
+  if (!(Number(RT_PICK.len) >= 1 && Number(RT_PICK.len) <= Math.max(1, c.maxTiers))) RT_PICK.len = c.maxTiers >= 2 ? RT_LEN_DEFAULT : '1';
   return RT_PICK;
+}
+// rtLenOptions(): the "Include:" choices for this masters.db: [value, label]. 1 = everything, 2 = skip single-tier
+// gear, then "N+ tiers" up to the longest chain, whose own entry reads "all N tiers".
+function rtLenOptions() {
+  const max = rtChains().maxTiers, out = [ [ '1', 'All weapons and armor' ] ];
+  for (let k = 2; k <= max; k++) out.push([ String(k), k === 2 ? 'Skip single-tier gear' : k === max ? `Only gear with all ${k} tiers` : `Only gear with ${k}+ tiers` ]);
+  return out;
+}
+// rtLenWords(k): how the left-out chains are described: 'single-tier' for 2, 'fewer than k tiers' above.
+function rtLenWords(k) { return Number(k) === 2 ? 'single-tier' : `fewer than ${k} tiers`; }
+// rtSlotNoun(slot, n): what the parts of a Research sub-tab are called in sentences, singular or plural.
+function rtSlotNoun(slot, n) {
+  const w = { 'Weapon': [ 'weapon', 'weapons' ], 'Head': [ 'head piece', 'head pieces' ], 'Chest (TOPS)': [ 'chest piece', 'chest pieces' ], 'Pants (BTM)': [ 'pair of pants', 'pairs of pants' ] }[slot] || [ 'part', 'parts' ];
+  return n === 1 ? w[0] : w[1];
+}
+// rtLeftOut(research, shown, minLen): roots of the known, ordinary chains shown that have fewer than minLen normal
+// tiers, in the game's upgrade-chain order. These are what "Include:" leaves out.
+function rtLeftOut(research, shown, minLen) {
+  const c = rtChains(), st = rtState(research), roots = new Set();
+  if (!(minLen > 1)) return [];
+  for (const p of shown) {
+    const i = c.byPart.get(p.id);
+    if (i && !i.unusual && i.normals.length < minLen && rtKnownChain(st, i)) roots.add(i.root);
+  }
+  return sortByChainOrder([ ...roots ].map(id => PT_INDEX[id])).map(p => p.id);
+}
+// rtLenNote(research, shown, minLen, slot): the line under the row saying what "Include:" leaves out right now.
+function rtLenNote(research, shown, minLen, slot) {
+  const k = Number(minLen) || 1;
+  if (k <= 1) return `Includes every known ${rtSlotNoun(slot, 1)} shown, whatever the length of its upgrade chain.`;
+  const left = rtLeftOut(research, shown, k);
+  const tiers = k === 2 ? 'only one tier' : `fewer than ${k} tiers`;
+  if (!left.length) return `No known ${rtSlotNoun(slot, 1)} shown has ${tiers} in its upgrade chain, so nothing is left out.`;
+  const eg = left.slice(0, 4).map(id => (PT_INDEX[id] || {}).name || id);
+  return `Leaves out ${left.length} ${rtSlotNoun(slot, left.length)} with ${tiers} in their upgrade chain (${left.length > 4 ? 'e.g. ' : ''}${eg.join(', ')}).`;
 }
 // rtTargetLabel(): "Tier 2" / "Uncap +12" for the current picks ('' when incomplete).
 function rtTargetLabel() {
@@ -24178,14 +24223,16 @@ function rtTargetLabel() {
   return p.tier ? `Tier ${p.tier}` : '';
 }
 
-// rtPlan(research, shown, tier, uncapLvl): what the button would do for the parts shown.
+// rtPlan(research, shown, tier, uncapLvl, minLen): what the button would do for the parts shown.
+// minLen (default 1 = all): chains with fewer normal tiers are left out whole and listed in leftOut (roots).
 // PS-only parts follow the Research tab's "Include PS-only" box (RESEARCH_FORM.includePs), as Max all does.
 //   tier: 1..n, or 'U' for Uncap (uncapLvl = the in-game +N for Uncap parts).
 // Returns { changes: [{ptid, from, to, analyzed, uncap}], already: [ptid], skipped: [{ptid, why}], unusual: [root],
 //           counts: { developed, raised, uncap, already, skipped, unusual } }.
 // from / to are raw levels (from 0 = not developed). Nothing is changed.
-function rtPlan(research, shown, tier, uncapLvl) {
-  const c = rtChains(), st = rtState(research);
+function rtPlan(research, shown, tier, uncapLvl, minLen) {
+  const c = rtChains(), st = rtState(research), leftOut = new Set();
+  minLen = Number(minLen) || 1;
   const targets = new Map(); // ptid -> raw target
   const already = new Set(), skipped = new Map(), unusual = new Set();
   const allowed = isResearchBulkAllowed;
@@ -24195,6 +24242,7 @@ function rtPlan(research, shown, tier, uncapLvl) {
     const info = c.byPart.get(p.id);
     if (!info || !rtKnownChain(st, info)) continue;
     if (info.unusual) { unusual.add(info.root); continue; }
+    if (info.normals.length < minLen) { leftOut.add(info.root); continue; }
     if (!isResearchBulkAllowed(p.id)) { skipped.set(p.id, whyNot(p.id)); continue; }
     const isUnc = info.uncaps.includes(p.id);
     let upTo; // normal parts to max (index, inclusive)
@@ -24223,9 +24271,10 @@ function rtPlan(research, shown, tier, uncapLvl) {
     developed: changes.filter(x => x.analyzed).length,
     raised: changes.filter(x => !x.analyzed && !x.uncap).length,
     uncap: changes.filter(x => x.uncap).length,
-    already: already.size, skipped: skipped.size, unusual: unusual.size
+    already: already.size, skipped: skipped.size, unusual: unusual.size, left: leftOut.size
   };
-  return { changes, already: [ ...already ], skipped: [ ...skipped ].map(([ ptid, why ]) => ({ ptid, why })), unusual: [ ...unusual ], counts };
+  const left = sortByChainOrder([ ...leftOut ].map(id => PT_INDEX[id])).map(p => p.id);
+  return { changes, already: [ ...already ], skipped: [ ...skipped ].map(([ ptid, why ]) => ({ ptid, why })), unusual: [ ...unusual ], leftOut: left, minLen, counts };
 }
 
 // rtApplyChanges(research, changes): writes each change as the game's FINISHED ladder (replacing the part's entries,
@@ -24282,10 +24331,13 @@ function rtRowHtml() {
   const c = rtChains(), p = rtPickValid();
   const tiers = Array.from({ length: c.maxTiers }, (_, i) => i + 1);
   const unc = c.uncapMax ? Array.from({ length: c.uncapMax - c.uncapMin + 1 }, (_, i) => c.uncapMin + i) : [];
+  const lenTip = "Some weapons and armor have only one or two tiers in their upgrade chain (TDM weapons, Jackal gear, Hell and Napalm armor, masks N, X-Ray Glasses...). Any tier you pick maxes them, because their last tier is already reached. Choose which ones to include. Uncap doesn't count as a tier, and gear left out keeps its Uncap part as it is.";
   const tip = "Levels only research you already know: blueprints you've developed or analyzed. Unknown and unrevealed blueprints are never added (Max all, by contrast, researches everything shown). Tier = how far along the upgrade chain a part is (Jungle Machete is Tier 1, Jungle Machete E Tier 2, Battle Machete Tier 3, Battle Machete E Tier 4, then Uncap). Every tier reached goes to its max (+4); Uncap goes to the level you pick. Works on the list shown: earlier tiers of a shown part are maxed, tiers the filter hides are left alone.";
   return `<label for="rt-tier">Tier:</label>
       <select id="rt-tier" class="rtSel" title="${escapeHtml(tip)}"><option value="">Pick a tier</option>${tiers.map(n => `<option value="${n}" ${String(n) === p.tier ? 'selected' : ''}>Tier ${n}</option>`).join('')}${unc.length ? `<option value="U" ${p.tier === 'U' ? 'selected' : ''}>Uncap</option>` : ''}</select>
       <select id="rt-uncap" class="rtSel" style="display:${p.tier === 'U' ? '' : 'none'};" title="Upgrade level for Uncap parts"><option value="">Uncap level</option>${unc.map(n => `<option value="${n}" ${String(n) === p.uncap ? 'selected' : ''}>+${n}</option>`).join('')}</select>
+      <span class="rtLenWrap"><label for="rt-len">Include:</label>
+      <select id="rt-len" class="rtSel" title="${escapeHtml(lenTip)}">${rtLenOptions().map(([ v, l ]) => `<option value="${v}" ${v === p.len ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select></span>
       <span id="rt-go-wrap"><button class="subtle" id="rt-go" title="${escapeHtml(tip)}">Level known research</button></span>
       <button class="subtle" id="rt-undo" style="display:none;">Undo level up</button>
       <span id="rt-why" class="rtWhy"></span>`;
@@ -24303,6 +24355,7 @@ function rtPreviewHtml(plan, fx, slot, target, showDetails) {
     const ps = plan.skipped.filter(s => s.why === 'PS-only').length, nb = n.skipped - ps;
     li.push(`${n.skipped} skipped (${ps && nb ? `${ps} PS-only, ${nb} no blueprint` : ps ? 'PS-only' : 'no blueprint'})`);
   }
+  if (n.left) li.push(`${n.left} ${rtSlotNoun(slot, n.left)} left out (${rtLenWords(plan.minLen)})`);
   if (n.unusual) li.push(`${n.unusual} unusual chain${n.unusual === 1 ? '' : 's'} left alone (see details)`);
   const also = [];
   if (fx.funshots.length) also.push('Funshots ' + fx.funshots.map(([ t, d ]) => `${STAMP_LABELS[t]} ${d > 0 ? '+' : ''}${d.toFixed(1)}`).join(', '));
@@ -24321,7 +24374,7 @@ function rtPreviewHtml(plan, fx, slot, target, showDetails) {
       return `<div class="chain">${name(r)}</div>${chs.map(ch => `<div class="listRow"><div class="name">${name(ch.ptid)}${ch.uncap ? ' (Uncap)' : ''}${ch.analyzed ? ' (analyzed)' : ''}</div><span class="to">${ch.from ? plus(ch.ptid, ch.from) + ' → ' : '→ '}${plus(ch.ptid, ch.to)}</span></div>`).join('')}`;
     }).join('');
     const grp = (label, ids) => ids.length ? `<div class="grp"><b>${label}:</b> ${ids.map(name).join(', ')}</div>` : '';
-    details = `${rows ? `<div class="listBlock rtDetails">${rows}</div>` : ''}<div class="rtGroups">${grp(`Already at or past ${escapeHtml(target)}`, plan.already)}${grp('Skipped (PS-only)', plan.skipped.filter(s => s.why === 'PS-only').map(s => s.ptid))}${grp('Skipped (no blueprint)', plan.skipped.filter(s => s.why !== 'PS-only').map(s => s.ptid))}${grp('Unusual chains left alone (modded data)', plan.unusual)}</div>`;
+    details = `${rows ? `<div class="listBlock rtDetails">${rows}</div>` : ''}<div class="rtGroups">${grp(`Already at or past ${escapeHtml(target)}`, plan.already)}${grp('Skipped (PS-only)', plan.skipped.filter(s => s.why === 'PS-only').map(s => s.ptid))}${grp('Skipped (no blueprint)', plan.skipped.filter(s => s.why !== 'PS-only').map(s => s.ptid))}${grp(`Left out (${rtLenWords(plan.minLen)})`, plan.leftOut)}${grp('Unusual chains left alone (modded data)', plan.unusual)}</div>`;
   }
   return `<h3>Level known ${escapeHtml(slot)} research shown to ${escapeHtml(target)}:</h3>
     <ul>${li.map(x => `<li>${x}</li>`).join('')}</ul>
@@ -24337,7 +24390,8 @@ function wireResearchTiers(ctx) {
   const row = document.getElementById('rt-row'), box = document.getElementById('rt-preview');
   if (!row || !box) return () => {};
   let showDetails = false;
-  const plan = () => rtPlan(ctx.research, ctx.shown(), RT_PICK.tier, Number(RT_PICK.uncap));
+  const plan = () => rtPlan(ctx.research, ctx.shown(), RT_PICK.tier, Number(RT_PICK.uncap), Number(RT_PICK.len));
+  const note = document.getElementById('rt-len-note');
   const key = () => JSON.stringify([ RT_PICK, ctx.slot(), ctx.shown().map(p => p.id), RESEARCH_FORM.includePs, ctx.research.length ]);
   function refresh() {
     row.innerHTML = rtRowHtml();
@@ -24349,7 +24403,7 @@ function wireResearchTiers(ctx) {
     let p = null;
     if (!reason) {
       p = plan();
-      if (!p.changes.length) reason = p.counts.already ? `Nothing to level: every known part shown is already at ${target}` : 'Nothing to level: no developed or analyzed research is shown';
+      if (!p.changes.length) reason = p.counts.already ? `Nothing to level: every known part shown is already at ${target}${p.counts.left ? ' or left out' : ''}` : p.counts.left ? `Nothing to level: only ${rtLenWords(p.minLen)} gear is shown, and it's left out` : 'Nothing to level: no developed or analyzed research is shown';
     }
     go.disabled = !!reason;
     why.textContent = reason;
@@ -24361,6 +24415,8 @@ function wireResearchTiers(ctx) {
     if (RT_PREVIEW) { RT_PREVIEW.plan = p; drawPreview(); } else { box.style.display = 'none'; box.innerHTML = ''; }
     document.getElementById('rt-tier').addEventListener('change', e => { RT_PICK.tier = e.target.value; RT_PREVIEW = null; refresh(); });
     document.getElementById('rt-uncap').addEventListener('change', e => { RT_PICK.uncap = e.target.value; RT_PREVIEW = null; refresh(); });
+    document.getElementById('rt-len').addEventListener('change', e => { RT_PICK.len = e.target.value; RT_PREVIEW = null; refresh(); });
+    if (note) note.textContent = rtLenNote(ctx.research, ctx.shown(), Number(RT_PICK.len), ctx.slot());
     go.addEventListener('click', () => { if (go.disabled) return; showDetails = false; RT_PREVIEW = { key: key(), plan: plan() }; drawPreview(); });
     undo.addEventListener('click', doUndo);
   }
