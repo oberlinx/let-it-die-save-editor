@@ -336,7 +336,7 @@ function renderRnd() {
       ${rndSelect('rnd-kind', [ [ '', 'All' ] ].concat(RND_KINDS.map(k => [ k, k ])), opt.kind, 'Part')}
       ${rndSelect('rnd-maker', [ [ '', 'All' ] ].concat(RND_MAKERS), opt.maker, 'Maker')}
       ${check('rnd-uncap', opt.uncap, 'Include Uncap', 'Uncap parts have 20 levels each', pins)}
-      ${check('rnd-unrevealed', opt.unrevealed, 'Include unrevealed blueprints', 'Blueprints picked up but not analysed yet', pins)}
+      ${check('rnd-unrevealed', opt.unrevealed, 'Include unrevealed blueprints', 'Blueprints picked up but not analyzed yet', pins)}
       ${check('rnd-ps', opt.ps, `Include PS-only ${psLabelNote()}`, 'PlayStation-only blueprints', pins)}
     </div>
     <div class="capNote" style="margin-top:0;">${{ next: 'Only the step the R&amp;D screen offers now for each blueprint you have.', known: 'Every level left on each part you have a research entry for.', chains: 'Every level left on your parts and the later tiers of their upgrade chains.', all: 'Every level left on every researchable part, including blueprints you have not found.', pins: 'Your pinned parts up to the level you chose, with any earlier tiers they need.' }[opt.scope]}</div>

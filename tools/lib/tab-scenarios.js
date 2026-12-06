@@ -30,6 +30,58 @@ const SCENARIOS = [
     probe: () => { const m = {}; for (const r of arr(SAVE.user_research)) if (r.research_type === 'FINISHED') m[r.ptid] = Math.max(m[r.ptid] || 0, Number(r.lvl) || 0); return m; }
   },
   {
+    // the tier row: picks, preview, Show details, Confirm, Undo (back to exactly before), then Undo gone after another research edit
+    name: 'Research: Level known research (Uncap +12, Undo, then Tier 2)',
+    tab: 'research',
+    applies: () => !!SAVE && !!document.getElementById('rt-tier'),
+    apply: async () => {
+      const $ = id => document.getElementById(id);
+      const pick = async (id, v) => { const el = $(id); el.value = v; el.dispatchEvent(new Event('change')); await __T.sleep(10); };
+      const shown = el => !!el && el.style.display !== 'none';
+      if ($('bp-include-ps').checked !== isPsSave()) throw new Error('Include PS-only is ' + ($('bp-include-ps').checked ? 'ticked' : 'unticked') + ' on a ' + (isPsSave() ? 'PlayStation' : 'PC') + ' save');
+      const w = document.querySelector('[data-bp-subtab="Weapon"]'); if (w) w.click(); await __T.sleep(10);
+      // the picks are kept until the page closes (an earlier save may have left one), so start from a blank tier
+      await pick('rt-tier', '');
+      if (!$('rt-go').disabled || $('rt-why').textContent !== 'Pick a tier first') throw new Error('the button should start disabled with "Pick a tier first"');
+      await pick('rt-tier', 'U');
+      if (!shown($('rt-uncap'))) throw new Error('the Uncap level list did not appear for Uncap');
+      await pick('rt-uncap', '');
+      if ($('rt-why').textContent !== 'Pick an Uncap level') throw new Error('expected "Pick an Uncap level", got "' + $('rt-why').textContent + '"');
+      await pick('rt-uncap', '12');
+      if ($('rt-go').disabled) return { skip: 'nothing to level on the Weapon list: ' + $('rt-why').textContent };
+      const keep = JSON.stringify([ SAVE.user_research, SAVE.soul.researchstamp, SAVE.playlog && SAVE.playlog[0] && SAVE.playlog[0].base ]);
+      $('rt-go').click(); await __T.sleep(10);
+      if (!shown($('rt-preview')) || !/Uncap \+12/.test($('rt-preview').textContent)) throw new Error('no preview for Uncap +12');
+      if (JSON.stringify([ SAVE.user_research, SAVE.soul.researchstamp, SAVE.playlog && SAVE.playlog[0] && SAVE.playlog[0].base ]) !== keep) throw new Error('the preview changed the save');
+      $('rt-det').click(); await __T.sleep(10);
+      if (!document.querySelector('#rt-preview .rtDetails, #rt-preview .rtGroups .grp')) throw new Error('Show details showed nothing');
+      $('rt-det').click(); await __T.sleep(10);
+      if (document.querySelector('#rt-preview .rtDetails')) throw new Error('Hide details did not hide them');
+      $('rt-ok').click(); await __T.sleep(20);
+      if (shown($('rt-preview'))) throw new Error('the preview stayed open after Confirm');
+      if (!shown($('rt-undo'))) throw new Error('no Undo button after Confirm');
+      if (JSON.stringify(SAVE.user_research) === JSON.parse(keep).map(x => JSON.stringify(x))[0]) throw new Error('Confirm changed nothing');
+      $('rt-undo').click(); await __T.sleep(20);
+      if (JSON.stringify([ SAVE.user_research, SAVE.soul.researchstamp, SAVE.playlog && SAVE.playlog[0] && SAVE.playlog[0].base ]) !== keep) throw new Error('Undo did not put research, Funshots and counters back exactly');
+      if (shown($('rt-undo'))) throw new Error('Undo still shown after use');
+      // the picks are remembered; now Tier 2, and Undo must go once something else edits research
+      if ($('rt-tier').value !== 'U' || $('rt-uncap').value !== '12') throw new Error('the picks were not kept');
+      await pick('rt-tier', '2');
+      if (shown($('rt-uncap'))) throw new Error('the Uncap level list stayed for Tier 2');
+      if ($('rt-go').disabled) return { label: 'Uncap +12 applied and undone (Tier 2: ' + $('rt-why').textContent + ')' };
+      $('rt-go').click(); await __T.sleep(10); $('rt-ok').click(); await __T.sleep(20);
+      if (!shown($('rt-undo'))) throw new Error('no Undo button after the Tier 2 Confirm');
+      // another research edit (tick a part that isn't researched) ends the Undo
+      const box = document.querySelector('#bp-slot-content input[data-bp]:not(:checked)');
+      if (box) {
+        box.click(); await __T.sleep(20);
+        if (shown($('rt-undo'))) throw new Error('Undo still offered after another research edit');
+      }
+      return { label: 'Uncap +12 applied and undone, then Tier 2' };
+    },
+    probe: () => { const m = {}; for (const r of arr(SAVE.user_research)) if (r.research_type === 'FINISHED') m[r.ptid] = Math.max(m[r.ptid] || 0, Number(r.lvl) || 0); return m; }
+  },
+  {
     name: 'Decals: Max all',
     tab: 'decals',
     applies: () => !!SAVE,
