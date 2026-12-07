@@ -117,6 +117,16 @@ Then, in order:
     `part = Damage × (split% / 100) × target resistance multiplier`. Final damage = sum of parts.
 11. Final 0 < damage < 1 becomes 1, then truncated to int.
 
+### Screamers (checked against hits in game, 2026-12-06)
+
+A Screamer is a generated zombie, so it takes the fighter maths: defence from its armour × the floor's `zmbdefup` scale,
+resistance `100 − armour resistance` per element. On floors 1-3 the scale is about ×0.01-0.05, so a Screamer there has almost no
+defence. Some armour has **negative** resistance: DIY pieces have `ATKATTR_SHOOT −5`, so each DIY piece takes 5% more from shots
+(105%, 110%, 115% with two or three pieces). Checked in game with a Mad Police +3 (DEX 684, no decals) on floor 1: plain hits of
+181,446 and 186,964 and critical hits of 278,144 and 279,713 all fall inside the calculator's range for one DIY piece (×1.05).
+A counter does not change the damage; it only multiplies the crit chance by 1.5. The calculator cannot see a Screamer's gear, so
+the Screamer target lets you pick it.
+
 ### Element resistance multiplier (`GetDeffecneAttributePower`)
 
 - Fighters: `mTotalStatus.DefenceAttrParamArray[attr] / 100`. That value starts at 100 and is lowered by

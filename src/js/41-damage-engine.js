@@ -519,6 +519,23 @@ function dmgTargetFfm(type, lvl) {
 function dmgTargetCustom(o) {
   return { kind: 'custom', name: 'Custom target', sub: '', level: Number(o.level) || 1, hp: Number(o.hp) || 0, def: Number(o.def) || 0, vit: Number(o.vit) || 0, luk: 0, resist: [0].concat([1, 2, 3, 4, 5, 6].map(e => (Number(o.resist && o.resist[e]) || 0) / 100)), downRate: dmgConst('DOWN_DAMAGE_DECREASE_RATE', 650) / 1000 };
 }
+// A Screamer: a generated zombie, built like a fighter with no weapon or decals. Its gear sets its defence and its resistances
+// (some armour has negative resistance: DIY pieces take 5% more from shots each). bodyLvl sets all six stat levels. defScale is the
+// floor's zombie defence scale (floors 1-3 are about x0.05, so a Screamer there has almost no defence).
+function dmgArmourParts(siteKey) {
+  const site = DMG_ARMOR_SITES.find(x => x[0] === siteKey);
+  return site ? Object.keys(dmgIdx().pt).filter(id => id.includes(site[2]) && /^PT_/.test(id)).sort() : [];
+}
+function dmgTargetScreamer(o, defScale) {
+  const L = Math.max(1, Math.round(Number(o.bodyLvl) || 1)), pl = Math.max(1, Math.round(Number(o.partLvl) || 1));
+  const spec = dmgSpecFromChr({ cid: '__screamer', name: 'Screamer', type: 'BAL', grade: 1, limit_break: 0, lvl: L, bodylvl: { hp: L, str: L, dex: L, vit: L, stm: L, luk: L, skill: 0 }, eqpts: [], pspts: [] });
+  spec.enemy = true; spec.decals = []; spec.decalsCut = []; spec.arms = { R: null, L: null }; spec.quick = { R: [], L: [] };
+  for (const [k, id] of [['HEAD', o.head], ['BODY', o.body], ['LEGS', o.legs]]) spec.armor[k] = id ? { ptid: id, lvl: pl } : null;
+  const b = dmgBuild(spec, { hpPct: 100, mush: 'none', targetMush: 'none' });
+  const t = dmgTargetFighter(b, defScale == null ? 1 : defScale, 'Screamer');
+  t.kind = 'screamer'; t.sub = `stat level ${L}, gear +${pl - 1}`;
+  return t;
+}
 // Hater scales for a floor: generated Haters use zmbatkup/zmbdefup, other players' fighters peatkup/pedefup.
 function dmgFloorScale(flrid, kind) {
   const f = dmgIdx().floors[flrid];

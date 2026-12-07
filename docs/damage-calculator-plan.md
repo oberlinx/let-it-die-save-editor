@@ -12,6 +12,7 @@ Built: **Tools > Damage** (`src/js/40-damage-decal-script.js`, `41-damage-engine
 - `node tools/damage-test.js` (also run by `tools/run-tests.js`) fails if a `master_skill` type isn't sorted into one
   of the three lists, checks `CalcPartParam` against the table in the formula doc, and makes one hit per fighter.
 - Four Horsemen targets: their table stats and fixed gear, per-weapon rates, hard-damage window and soft cap.
+- Screamer target: a generated zombie with the gear you pick (some armour has negative shot resistance, e.g. DIY -5% each) and the floor's defence scale. Checked against hits in game.
 - Not covered yet: chance-based decal bonuses (Home Run, Strike, Bean Ball, no-damage
   chance), gun projectile attack IDs (guns use a plain ×1.0 hit), the Hell-floor faction bonus, and armour edits in
   the calculator (armour comes from the save as is).

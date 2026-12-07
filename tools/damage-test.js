@@ -8,7 +8,8 @@
 //    A new decal type in a game update fails here until it's sorted into one of them.
 // 2. CalcPartParam: the four parts in docs/damage-formula.md give the documented values.
 // 3. Headshot: the per-weapon rate (base × hsscl) only on shots; every gun lists its shot first.
-// 4. Sanity: for each fighter with a weapon in the given saves (default: those in tools/tests.config.json, first 3),
+// 4. Screamer: DIY armour gives negative shot resistance (x1.05 per piece), the gear lists are filled.
+// 5. Sanity: for each fighter with a weapon in the given saves (default: those in tools/tests.config.json, first 3),
 //    one hit on a Tuber and a boss gives a positive, finite number, min <= max, and crit >= non-crit.
 // masters.db comes from tools/tests.config.json ("masters").
 const fs = require('fs');
@@ -53,6 +54,15 @@ const ok = msg => console.log('  ok   ' + msg);
   const hsBad = Object.keys(hsWant).filter(k => Math.abs(hs[k] - hsWant[k]) > 1e-4);
   if (hsBad.length) fail('headshot rates: ' + hsBad.map(k => `${k} ${hs[k]} (want ${hsWant[k]})`).join(', ')); else ok('headshot: Bow shot ×28, Assault Rifle shot ×1.6, bash and melee ×1');
   if (hs.gunsWithoutShot.length) fail('guns whose first move is not a shot: ' + hs.gunsWithoutShot.join(', ')); else ok('every gun offers its shot first');
+
+  console.log('Screamer target');
+  const sc = ed.run(`(() => {
+    const n = dmgTargetScreamer({ bodyLvl: 1, partLvl: 1 }, 1), one = dmgTargetScreamer({ body: 'PT_DIY_TOPS_001', bodyLvl: 1, partLvl: 1 }, 1), three = dmgTargetScreamer({ head: 'PT_DIY_HEAD_001', body: 'PT_DIY_TOPS_001', legs: 'PT_DIY_BTM_001', bodyLvl: 1, partLvl: 1 }, 1);
+    return { none: n.resist[3], one: one.resist[3], three: three.resist[3], kind: n.kind, heads: dmgArmourParts('HEAD').length, bodies: dmgArmourParts('BODY').length, legs: dmgArmourParts('LEGS').length, floor1: dmgFloorScale('MET_FLR_01', 'zombie').def };
+  })()`);
+  const near = (a, b) => Math.abs(a - b) < 1e-4;
+  if (!near(sc.none, 1) || !near(sc.one, 1.05) || !near(sc.three, 1.1) || sc.kind !== 'screamer') fail(`Screamer shot resistance: none ${sc.none}, one DIY piece ${sc.one}, three ${sc.three} (want 1, 1.05, 1.1)`); else ok('Screamer: DIY armour takes 5% more from shots per piece');
+  if (!sc.heads || !sc.bodies || !sc.legs) fail('Screamer gear lists are empty'); else ok(`gear lists: ${sc.heads} head, ${sc.bodies} body, ${sc.legs} legs pieces`);
 
   console.log('Sanity');
   let saves = process.argv.slice(2);
