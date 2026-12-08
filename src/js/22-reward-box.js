@@ -171,7 +171,7 @@ function renderRbForm() {
   }
   // search-based types use autocomplete; money/spirit use a plain Amount + Add button
   const isSearchType = [ 'ITEM', 'BP', 'MUSHROOM', 'BEAST', 'SKILL', 'PT' ].includes(rbType);
-  document.getElementById('rb-add-form').innerHTML = rbAddFormHtml() + (isSearchType ? qtyFirstNote(rbType === 'PT') : '') + (rbType === 'PT' ? '<div class="capNote">Weapons and armor are sent the way the game sends them (type = the part\'s slot). They arrive at the in-game +n you pick, with full durability and full ammo.</div>' : '');
+  document.getElementById('rb-add-form').innerHTML = rbAddFormHtml() + (isSearchType ? qtyFirstNote(rbType === 'PT') : '') + (rbType === 'SKILL' ? '<div class="capNote">The game gives one decal per Reward Box entry, so a Quantity of 5 adds 5 entries (up to the box limit). For bigger amounts set the count on the Decals tab.</div>' : '') + (rbType === 'PT' ? '<div class="capNote">Weapons and armor are sent the way the game sends them (type = the part\'s slot). They arrive at the in-game +n you pick, with full durability and full ammo.</div>' : '');
   bindFormState([ [ 'rb-num', RB_FORM, isSearchType ? 'searchNum' : 'amountNum' ], [ 'rb-add-unrevealed', RB_FORM, 'unrevealed' ], [ 'rb-add-lvl', RB_FORM, 'ptLvl' ] ]);
   const searchCat = rbType === 'ITEM' ? 'item' : rbType === 'BP' ? 'bp' : rbType === 'MUSHROOM' ? 'msr' : rbType === 'BEAST' ? 'bst' : rbType === 'SKILL' ? 'skl' : rbType === 'PT' ? 'pt' : null;
   const psBox = document.getElementById('rb-include-ps');
@@ -193,6 +193,8 @@ function renderRbForm() {
         addPresent(rec.type || 'PTTP_ARM', num, rec.id, raw > 1 ? raw : 0);
         presentPartFull(SAVE.presents[SAVE.presents.length - 1]);
         renderAll();
+      } else if (rbType === 'SKILL') {
+        addDecalPresents(rec.id, num);
       } else {
         addPresent(rbType, num, rec.id);
       }
@@ -366,6 +368,39 @@ function addPresent(type, num, val0, val1) {
   });
   toast(`Added ${type}${val0 ? ' (' + val0 + ')' : ''} x${num}`);
   renderAll();
+}
+
+// The game gives ONE decal per Reward Box entry, whatever the entry's quantity says (reported in game: sending 5 of a decal
+// gave 1; the game's own decal rewards are always quantity 1). So a quantity of N is written as N separate entries, as many as the
+// box has room for (PRESENT_BOX_LIMIT, 50); the Decals tab sets a stock count directly for bigger amounts.
+function decalPresentRoom() { return Math.max(0, (constIntOf('PRESENT_BOX_LIMIT', 50) || 50) - arr(SAVE.presents).length); }
+function addDecalPresents(id, qty) {
+  qty = Math.max(1, Number(qty) || 1);
+  const room = decalPresentRoom(), n = Math.min(qty, room);
+  if (!n) { toast(`The Reward Box is full (${constIntOf('PRESENT_BOX_LIMIT', 50) || 50} entries). Use the Decals tab to set a count instead.`); return 0; }
+  const now = Math.floor(Date.now() / 1e3);
+  for (let i = 0; i < n; i++) SAVE.presents.push({ pid: presentUuid(), from: 'LOGIN', type: 'SKILL', created: now, num: 1, fromval: '', kind: '', val0: id, val1: '0', val2: '0', val3: '0', val4: '0' });
+  toast(n < qty ? `Added ${n} of ${qty}: the Reward Box only has room for ${n} more entries (one decal per entry). Use the Decals tab for the rest.` : `Added ${n} separate Reward Box entr${n === 1 ? 'y' : 'ies'} (the game gives one decal per entry).`);
+  renderAll();
+  return n;
+}
+// Entries of a decal with a quantity above 1 (older editor versions wrote them), split into one entry per decal while the box has room.
+function presentsDecalMulti() { return arr(SAVE.presents).filter(p => p && p.type === 'SKILL' && p.val0 && Number(p.num) > 1); }
+function splitDecalPresents() {
+  const lim = constIntOf('PRESENT_BOX_LIMIT', 50) || 50;
+  let room = Math.max(0, lim - arr(SAVE.presents).length), made = 0, left = 0;
+  const out = [];
+  for (const p of arr(SAVE.presents)) {
+    if (!(p && p.type === 'SKILL' && p.val0 && Number(p.num) > 1)) { out.push(p); continue; }
+    const extra = Number(p.num) - 1, take = Math.min(extra, room);
+    p.num = 1 + (extra - take);                       // what does not fit stays on the entry (and the Save check keeps flagging it)
+    out.push(p);
+    for (let i = 0; i < take; i++) out.push(Object.assign({}, p, { pid: presentUuid(), num: 1 }));
+    left += extra - take;
+    room -= take; made += take;
+  }
+  SAVE.presents = out;
+  return { made, left };
 }
 
 // Weapon mastery is stored as points (abp) plus a level. The game's table

@@ -166,6 +166,21 @@ const SCENARIOS = [
     check: () => { const p = arr(SAVE.presents).filter(isPartPresent).find(presentPartEmpty); return p ? `a weapon reward arrives empty (${p.val0})` : ''; }
   },
   {
+    name: 'Rewards: send 3 of a decal (one entry each)',
+    tab: 'rewards',
+    applies: () => !!SAVE && decalPresentRoom() >= 3 && Object.values(SKL_INDEX).some(s => decalOffered(s.id)),
+    apply: async () => {
+      const rec = Object.values(SKL_INDEX).find(s => decalOffered(s.id));
+      const before = arr(SAVE.presents).length;
+      addDecalPresents(rec.id, 3);
+      const mine = arr(SAVE.presents).slice(before);
+      if (mine.length !== 3 || mine.some(p => p.type !== 'SKILL' || Number(p.num) !== 1 || p.val0 !== rec.id)) throw new Error('3 decals did not become 3 entries of one each');
+      return { label: `3 x ${rec.name || rec.id}` };
+    },
+    probe: () => arr(SAVE.presents).map(p => [ p.pid, p.type, p.val0, String(p.num) ].join('|')).sort(),
+    check: () => arr(SAVE.presents).some(p => p.type === 'SKILL' && Number(p.num) > 1) ? 'a decal reward kept a quantity above 1' : ''
+  },
+  {
     name: 'Rewards: send a Lost Bag',
     tab: 'rewards',
     applies: () => !!SAVE && BAG_RARITIES.some(r => bagPool(r).length),

@@ -421,6 +421,16 @@ function runSaveCheck() {
     });
   });
 
+  // decals sent with a quantity above 1: the game gives one decal per Reward Box entry
+  safe('rewards-decal-qty', () => {
+    const bad = presentsDecalMulti();
+    if (!bad.length) return;
+    const lost = bad.reduce((a, p) => a + Number(p.num) - 1, 0);
+    add('warning', `${bad.length} decal${bad.length === 1 ? '' : 's'} in the Reward Box ${bad.length === 1 ? 'has' : 'have'} a quantity above 1 (${lost} extra in all). The game gives only one decal per Reward Box entry, so the extra ${lost === 1 ? 'copy is' : 'copies are'} lost when claimed.`, 'rewards', {
+      label: 'Split into one entry per decal', run: () => { const r = splitDecalPresents(); return `Added ${r.made} entr${r.made === 1 ? 'y' : 'ies'}.${r.left ? ` ${r.left} would not fit under the Reward Box limit; use the Decals tab for those.` : ''}`; }
+    });
+  });
+
   // weapon / armor rewards with no durability (older editor versions sent them that way)
   safe('rewards-parts', () => {
     const bad = arr(SAVE.presents).filter(presentPartEmpty);
