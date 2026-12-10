@@ -12,6 +12,7 @@
 // The masters.db tables the calculator needs on top of the editor's own (loaded as optional tables in 05).
 const DMG_MASTER_TABLES = [
   ['dmgAtkScale', 'SELECT id, scale, strrate, dexrate FROM master_atk_scale'],
+  ['dmgAtkScaleAttr', 'SELECT id, attr, value FROM master_atk_scale_atkattr'],
   ['dmgDefattr', 'SELECT id, attr, value FROM master_part_defattr'],
   ['dmgParamOfs', 'SELECT id, type, value FROM master_part_param_offset'],
   ['dmgSklmv', 'SELECT id, name, atk_rate FROM master_sklmv'],
@@ -102,12 +103,13 @@ const DMG_MUSH_TARGET = { none: { label: 'None', rate: 0 }, DEF_UP: { label: 'Da
 let DMG_IDX = null;
 function dmgIdx() {
   if (DMG_IDX && DMG_IDX.ap === AP) return DMG_IDX;
-  const I = { ap: AP, ffm: {}, pt: {}, atkattr: {}, defattr: {}, ofs: {}, scale: {}, sklmv: {}, skl: {}, grp: {}, grpMax: {}, expert: {}, zako: {}, mboss: {}, ptarm: {}, floors: {} };
+  const I = { ap: AP, ffm: {}, pt: {}, atkattr: {}, defattr: {}, ofs: {}, scale: {}, scaleAttr: {}, sklmv: {}, skl: {}, grp: {}, grpMax: {}, expert: {}, zako: {}, mboss: {}, ptarm: {}, floors: {} };
   for (const r of arr(AP.pts)) I.pt[r.id] = r;
   for (const r of arr(AP.atkattr)) { const e = DMG_ATTR_INDEX[r.attr]; if (e) (I.atkattr[r.id] = I.atkattr[r.id] || [0, 0, 0, 0, 0, 0, 0])[e] += Number(r.value) || 0; }
   for (const r of arr(AP.dmgDefattr)) { const e = DMG_ATTR_INDEX[r.attr]; if (e) (I.defattr[r.id] = I.defattr[r.id] || [0, 0, 0, 0, 0, 0, 0])[e] += Number(r.value) || 0; }
   for (const r of arr(AP.dmgParamOfs)) { const k = DMG_PRMOFS[r.type]; if (k) ((I.ofs[r.id] = I.ofs[r.id] || {})[k] = (I.ofs[r.id][k] || 0) + (Number(r.value) || 0)); }
   for (const r of arr(AP.dmgAtkScale)) I.scale[r.id] = r;
+  for (const r of arr(AP.dmgAtkScaleAttr)) { const e = DMG_ATTR_INDEX[r.attr]; if (e && Number(r.value) > 0) (I.scaleAttr[r.id] = I.scaleAttr[r.id] || [0, 0, 0, 0, 0, 0, 0])[e] += Number(r.value); }
   for (const r of arr(AP.dmgSklmv)) I.sklmv[r.id] = r;
   for (const r of arr(AP.skls)) I.skl[r.id] = r;
   for (const r of arr(AP.dmgSklType)) if (r.grp) I.grp[r.id] = r.grp;
@@ -162,6 +164,14 @@ function dmgPartStatus(p) {
   const neo = dmgF(p.neo || 1);
   const line = (v0, v, c) => { const a0 = dmgCalcPartParam(lvl, v0, c), a = dmgCalcPartParam(lvl, v, c); return Math.trunc(dmgF(dmgF(a0 + dmgF((a - a0) * durRate)) * neo)); };
   return { rec, lvl, maxDur, durRate, attack: line(rec.atk0, rec.atk, rec.atk_c), defence: line(rec.def0, rec.def, rec.def_c) };
+}
+
+// The part an empty hand holds.
+const DMG_FIST_PART = 'PT_ARM_WP000_001';
+// Weapon research: the slash / blunt / shot rates, each on the part's attack, for the elements the part has.
+function dmgResearchAdd(attack, split, research) {
+  const r = (on, rate) => on ? Math.trunc(dmgF(dmgF(attack * dmgF(rate || 0)) * DMG_P01)) : 0;
+  return r(split[1], research.SLASH) + r(split[2], research.HIT) + r(split[3], research.SHOOT);
 }
 
 // ---- fighters from the save ----
@@ -227,13 +237,23 @@ function dmgBuild(spec, cond, opts) {
     const p = spec.arms && spec.arms[hand];
     const n = p ? dmgPartWeaponNum(p.ptid) : -1;
     const st = p && n >= 0 ? dmgPartStatus(p) : null;
-    if (!st) { arms[hand] = { empty: true, num: 0, ptarm: 'PTARMTP_00', enumType: 0, attack: 0, split: [0, 0, 100, 0, 0, 0, 0], masteryAtk: masteryRate('PTARMTP_00', 'MASTER_LVL_RWDTP_ATKUP'), masteryRage: masteryRate('PTARMTP_00', 'MASTER_LVL_RWDTP_RAGEMOVE') }; continue; }
+    if (!st) {
+      // An empty hand holds the fist part (PT_ARM_WP000_001): its attack, blunt research and bare-hand mastery make the
+      // hand's total, which punches use (checked against a logged session: 14 -> 65 at mastery 20).
+      const fp = { ptid: DMG_FIST_PART, lvl: 1, dur: null }, fs = dmgPartStatus(fp);
+      const fsplit = (I.atkattr[DMG_FIST_PART] || [0, 0, 100, 0, 0, 0, 0]).slice();
+      const fres = fs ? dmgResearchAdd(fs.attack, fsplit, research) : 0, fm = masteryRate('PTARMTP_00', 'MASTER_LVL_RWDTP_ATKUP'), fmul = dmgF(1 + fm / 100);
+      arms[hand] = { empty: true, fist: true, num: 0, ptarm: 'PTARMTP_00', enumType: 0, base: fs ? fs.attack : 0, research: fres, attack: fs ? Math.trunc(dmgF((fs.attack + fres) * fmul)) : 0, split: fsplit, masteryAtk: fm, masteryRage: masteryRate('PTARMTP_00', 'MASTER_LVL_RWDTP_RAGEMOVE') };
+      equip[hand === 'L' ? 'ArmLAttackAttrParamArray' : 'ArmRAttackAttrParamArray'] = fsplit;
+      continue;
+    }
     const ptarm = dmgPtarmId(n), pr = I.ptarm[ptarm] || {};
     const split = (I.atkattr[p.ptid] || [0, 0, 0, 0, 0, 0, 0]).slice();
-    const resAdd = (split[1] ? Math.trunc(dmgF(dmgF(st.attack * dmgF(research.SLASH || 0)) * DMG_P01)) : 0) + (split[2] ? Math.trunc(dmgF(dmgF(st.attack * dmgF(research.HIT || 0)) * DMG_P01)) : 0) + (split[3] ? Math.trunc(dmgF(dmgF(st.attack * dmgF(research.SHOOT || 0)) * DMG_P01)) : 0);
+    const resAdd = dmgResearchAdd(st.attack, split, research);
     const mAtk = masteryRate(ptarm, 'MASTER_LVL_RWDTP_ATKUP');
     const mul = dmgF(1 + mAtk / 100);
-    const total = Math.trunc(dmgF(st.attack * mul)) + Math.trunc(dmgF(resAdd * mul));
+    // ReflectionEquipStatus: one truncation of (attack + research) × mastery (828 of 828 logged arms)
+    const total = Math.trunc(dmgF((st.attack + resAdd) * mul));
     const fac = DMG_FACTIONS[st.rec.drcat] || null;
     arms[hand] = { empty: false, part: p, rec: st.rec, num: n, ptarm, enumType: DMG_WEAPON_ENUM[n] || 0, doubleGrip: pr.grip === 'GRIP_DOUBLE', gun: DMG_GUN_TYPES.has(n), faction: fac, base: st.attack, research: resAdd, masteryAtk: mAtk, masteryRage: masteryRate(ptarm, 'MASTER_LVL_RWDTP_RAGEMOVE'), attack: total, split, sklmv: st.rec.sklmv || pr.sklmv || '', maxDur: st.maxDur, durRate: st.durRate, grdscl: Number(st.rec.grdscl) || 100, hsscl: Number(st.rec.hsscl) || 0, grgscl: Number(st.rec.grgscl) || 100 };
     equip[hand === 'L' ? 'ArmLAttackAttrParamArray' : 'ArmRAttackAttrParamArray'] = split;
@@ -262,7 +282,9 @@ function dmgBuild(spec, cond, opts) {
   for (const [, K] of DMG_STATS) chara[K] = body[K] + Math.trunc(ofs[K] * body[K] / 100);
   const nakedBase = dmgConst('NAKED_ATK', 10);
   const naked = Math.trunc(dmgF(nakedBase * dmgF(1 + masteryRate('PTARMTP_00', 'MASTER_LVL_RWDTP_ATKUP') / 100)));
-  const T = { ArmRAttackPower: arms.R.attack || 0, ArmLAttackPower: arms.L.attack || 0, NakedAtkPower: naked, DefencePower: defence, CharaStatus: Object.assign({}, chara) };
+  // the bare body's defence (NAKED_DEF, mNakedDefPower) is part of the base the decals scale (logged: 17320 + 30 -> 35045)
+  const nakedDef = dmgConst('NAKED_DEF', 30);
+  const T = { ArmRAttackPower: arms.R.attack || 0, ArmLAttackPower: arms.L.attack || 0, NakedAtkPower: naked, DefencePower: defence + nakedDef, CharaStatus: Object.assign({}, chara) };
 
   // decals (GetSkillStatus): the native helper, the script switch, then the conditional adds
   const owned = arr(spec.decals).map(id => I.skl[id]).filter(Boolean);
@@ -278,7 +300,8 @@ function dmgBuild(spec, cond, opts) {
     dbGetSkill: (id, cb) => { const r = I.skl[id]; if (!r) return false; cb(rowOf(r)); return true; },
     weaponType, seriesArmorNum: series,
     isDoubleGrip: () => !!(arms.R.doubleGrip || arms.L.doubleGrip),
-    isEquipMilitaryGun: () => ['R', 'L'].some(h => arms[h].gun && arms[h].faction === 'Military'),
+    // BrgWeapon_GunBase with mbMilitary; the M2G-87 (BrgWeapon_RedNapalmGun) is a GunBase too
+    isEquipMilitaryGun: () => ['R', 'L'].some(h => (arms[h].gun || arms[h].num === 56) && arms[h].faction === 'Military'),
     isEquipAttackAttr: a => ['R', 'L'].some(h => !arms[h].empty && arms[h].split[a] > 0),
     isEquipWeaponType: t => ['R', 'L'].some(h => !arms[h].empty && arms[h].enumType === t),
     isGun: side => (arms[side] && arms[side].gun) ? arms[side] : null,
@@ -441,6 +464,8 @@ function dmgMoveLabel(id) {
   const generic = { ANI_CH_ATK_Back_01: 'Backstab', ANI_CH_ATK_Back_02: 'Backstab (strong)', ANI_CH_ATK_Counter: 'Counter', ANI_CH_ATK_DROPKICK: 'Drop kick', ANI_CH_ATK_JUMPATTACK: 'Jump attack', ANI_CH_ATK_JumpAttack_02: 'Jump attack 2', ANI_CH_ATK_STOMP: 'Stomp', ANI_CH_ATK_STOMP_02: 'Stomp 2', ANI_CH_ATK_WRESTLINGTHROW: 'Wrestling throw', ANI_CH_ATK_ALL_Backstab: 'Stealth kill' };
   if (generic[id]) return generic[id];
   if (/BackDrop_0(\d)/.test(id)) return 'Throw ' + RegExp.$1;
+  const mode = dmgM2gMode(id);
+  if (mode && !/_[PE]$/.test(id)) return 'Shot ' + id.slice(-1) + ' (' + DMG_M2G_MODE_LABEL[mode] + ')';
   let s = id.replace(/^ANI_(CH|WP)_ATK_WP\d+_/, '').replace(/^ANI_CH_ATK_/, '');
   s = s.replace(/^Fire_MultiHiot$/, 'Shot (multi-hit)').replace(/^Fire_0?(\d)_P$/, 'Shot $1, projectile').replace(/^Fire_0?(\d)_E$/, 'Shot $1, explosion').replace(/^Fire_0?(\d)$/, 'Shot $1').replace(/^Fire$/, 'Shot').replace(/^Attack$/, 'Melee bash');
   s = s.replace(/Combo_0?(\d+)/, 'Combo $1').replace(/Special_Out_C0?(\d)/, 'Rage $1').replace(/Special_Atk0?(\d)/, 'Rage $1').replace(/Special_C0?(\d)/, 'Rage $1').replace(/Special_0?(\d)/, 'Rage $1').replace(/Special_Out_02/, 'Rage (finish)').replace(/Special_Out/, 'Rage').replace(/Special2/, 'Rage 2').replace(/Special01/, 'Rage').replace(/Special/, 'Rage').replace(/Attack_0?(\d)/, 'Attack $1');
@@ -453,7 +478,8 @@ function dmgMovesFor(num) {
   const nn = String(Math.max(0, num)).padStart(2, '0');
   const re = new RegExp(`^ANI_(CH|WP)_ATK_WP${nn}_`);
   for (const id of Object.keys(all)) if (re.test(id)) out.push({ id, label: dmgMoveLabel(id), rage: /Special/.test(id), m: all[id] });
-  // master_atk_scale rows with no animation data (gun shots and some rage moves); _FF_ rows are the Horsemen's own.
+  // master_atk_scale rows with no animation data (gun shots and some rage moves). _FF_ rows are the FireFly M2G-87's
+  // copies of the first three shots, with the same scales, so they're left out.
   for (const id of Object.keys(dmgIdx().scale)) if (re.test(id) && !all[id] && !/_FF_/.test(id)) out.push({ id, label: dmgMoveLabel(id), rage: /Special/.test(id), m: null });
   // a gun's shot first: it's what the weapon is mostly used for
   if (DMG_GUN_TYPES.has(num)) out.sort((x, y) => (/_Fire/.test(y.id) ? 1 : 0) - (/_Fire/.test(x.id) ? 1 : 0));
@@ -548,32 +574,75 @@ function dmgFloorScale(flrid, kind) {
 // Only a projectile can headshot: its rate is fixed when fired as base (atk_scale ANI_CH_ATK_Shot_HeadShot, 400 = ×4)
 // × the weapon's hsscl / 100 × HeadShotDamageUpRate, raised to 1 if lower, then cut by the target's headshot guard.
 // A melee hit on the head gets ×1. Weapons with hsscl 0 (most of them) gain nothing from a headshot.
+// The M2G-87 fires a different bullet per mode, and each scales that rate again (REDNAPALM_BULLET_HEADSHOT_*):
+// rifle 33%, shotgun 0, knife 40%, grenade 0, fireworks 34%, rocket 0. Its rage move is not a projectile.
+const DMG_M2G_MODES = ['RIFLE', 'SHOTGUN', 'KNIFE', 'GRENADE', 'FIREWORKS', 'ROCKET'];
+const DMG_M2G_MODE_LABEL = { RIFLE: 'rifle', SHOTGUN: 'shotgun', KNIFE: 'knife', GRENADE: 'grenade', FIREWORKS: 'fireworks', ROCKET: 'rocket' };
+const DMG_M2G_HS_DEFAULT = { RIFLE: 33, SHOTGUN: 0, KNIFE: 40, GRENADE: 0, FIREWORKS: 34, ROCKET: 0 };
+function dmgM2gMode(id) { const m = /_WP56(?:_FF)?_Fire_0?(\d)/.exec(id || ''); return m ? DMG_M2G_MODES[Number(m[1]) - 1] || null : null; }
+// Armour-piercing shot (FEMALE_GUNMAN): with a Military gun (the M2G-87 counts) held for ArmorPiercingShotTime seconds,
+// the next shot bursts (BrgProjectile_Base.CheckHitArmorPiercingExplode): the projectile's attack power (the arm total)
+// × ArmorPiercingShotAtkUpRate, hitting every pawn in the radius with no hit bone, so no headshot. Logged: 13755 -> 27510.
+function dmgCanArmorPierce(att, arm, move) {
+  const a = att.arms[arm] || att.arms.R, id = (move && move.id) || '';
+  if (!att.S.bArmorPiercingShot || !att.ctx || !att.ctx.isEquipMilitaryGun()) return false;
+  return !a.empty && (a.gun || a.num === 56) && (/_Fire/.test(id) || (/_Special/.test(id) && a.num !== 56));
+}
 function dmgHeadshot(att, arm, move, tgt) {
   const a = att.arms[arm] || att.arms.R;
   const ranged = !a.empty && (a.gun || a.num === 56);
-  const shot = ranged && !!(move && /_Fire|_Special/.test(move.id || ''));
+  const id = (move && move.id) || '';
+  const shot = ranged && (/_Fire/.test(id) || (/_Special/.test(id) && a.num !== 56));
   if (!shot) return { rate: 1, why: ranged ? 'not a shot: no bonus' : 'melee: no bonus' };
   if (!a.hsscl) return { rate: 1, why: 'this weapon has no headshot bonus' };
   const hs = dmgIdx().scale.ANI_CH_ATK_Shot_HeadShot;
   const base = dmgF((hs ? Number(hs.scale) : 400) / 100);
   const up = att.S.HeadShotDamageUpRate;
   let R = dmgF(dmgF(dmgF(a.hsscl * 0.01) * up) * base);
+  const mode = a.num === 56 ? dmgM2gMode(id) : null;
+  const modePct = mode ? dmgConst('REDNAPALM_BULLET_HEADSHOT_' + mode, DMG_M2G_HS_DEFAULT[mode]) : null;
+  if (mode) R = dmgF(dmgF(R * modePct) / 100);
   if (R < 1) R = 1;
   for (const g of tgt.guardHeadshot || []) if (tgt.enemy) R = dmgF(R - dmgF((R - 1) * g));
-  return { rate: R, base, weapon: a.hsscl, up };
+  return { rate: R, base, weapon: a.hsscl, up, mode: mode ? DMG_M2G_MODE_LABEL[mode] : null, modePct };
 }
 
 // ---- one hit ----
+// The attack ID a move really hits with. An M2G-87 with a fire, electric or poison element (the FireFly) fires the
+// _FF_ copies of its rifle, shotgun and knife shots (BrgProjectile_RedNapalm*.InitializeSpawn): same scale, own elements.
+function dmgHitAttackId(a, id) {
+  if (id && a && !a.empty && a.num === 56 && (a.split[4] > 0 || a.split[5] > 0 || a.split[6] > 0)) { const m = /^(ANI_CH_ATK_WP56)_(Fire_0[123])$/.exec(id); if (m && dmgIdx().scale[m[1] + '_FF_' + m[2]]) return m[1] + '_FF_' + m[2]; }
+  return id || '';
+}
+// The element split of a hit: the move's own (master_atk_scale_atkattr, SetAttackAttributeUseAttackID) when it has one,
+// otherwise the weapon's (bare hands: blunt).
+// Moves played from KickAtkState, DropKickAtkState, BackAtkState (the back grab: BackDrop_01-06), JumpAtkState or a
+// non-weapon StompAtkState hit with the bare body (IsUseNakedAttackPower): NakedAtkPower, and GetCurrentUseArm is 2,
+// so no weapon, element or faction decal rate. Checked on a logged jump attack (attack 66 = naked, rate ×1 against
+// ×1.5 for weapon hits). JumpAttack_02 is the same state's other animation (BeginJumpAttack). Back_01/02, Counter
+// and throws were not traced to these states and keep the arm.
+const DMG_NAKED_MOVES = new Set(['ANI_CH_ATK_JUMPATTACK', 'ANI_CH_ATK_JumpAttack_02', 'ANI_CH_ATK_DROPKICK', 'ANI_CH_ATK_STOMP', 'ANI_CH_ATK_STOMP_02', 'ANI_CH_ATK_BackDrop_01', 'ANI_CH_ATK_BackDrop_02', 'ANI_CH_ATK_BackDrop_03', 'ANI_CH_ATK_BackDrop_04', 'ANI_CH_ATK_BackDrop_05', 'ANI_CH_ATK_BackDrop_06']);
+function dmgIsNakedMove(id) { return DMG_NAKED_MOVES.has(id || ''); }
+function dmgHitSplit(a, naked, id) {
+  const own = id ? dmgIdx().scaleAttr[id] : null;
+  if (own) return own.slice();
+  return naked || a.empty ? [0, 0, 100, 0, 0, 0, 0] : a.split;
+}
 // opt: arm 'R' | 'L', crit, roll (0-49: the 1.000-1.049 random), back, dodging, down, head, backstab, stomp,
 // targetHpPct, levelDiff, counter, tired, blind, flipped, payback, dist, guard, justGuard.
 function dmgHit(att, tgt, move, opt) {
   const S = att.S, a = att.arms[opt.arm] || att.arms.R, tot = att.total, cond = att.cond;
   const steps = [];
-  const naked = a.empty;
-  const ms = dmgMoveScale(move && move.id);
+  // the bare body (kicks, jump attacks, stomps, back grabs); an empty hand punches with its fist total like a weapon
+  const naked = dmgIsNakedMove(move && move.id);
+  const hitId = dmgHitAttackId(a, move && move.id);
+  const ms = dmgMoveScale(hitId);
+  const split = dmgHitSplit(a, naked, hitId);
   // GetAttackPower: arm total (or naked) × base scale × charge × power-up (× rage rate)
   let ap = dmgF(naked ? tot.NakedAtkPower : (opt.arm === 'L' ? tot.ArmLAttackPower : tot.ArmRAttackPower));
-  steps.push({ k: 'arm', label: naked ? 'Bare-hand attack' : 'Weapon attack (with decals)', v: ap });
+  steps.push({ k: 'arm', label: naked ? 'Bare-body attack (kick, jump, stomp)' : a.empty ? 'Fist attack (with decals)' : 'Weapon attack (with decals)', v: ap });
+  const pierce = !!opt.armorPiercing && dmgCanArmorPierce(att, opt.arm, move);
+  if (pierce) { ap = Math.trunc(dmgF(ap * att.S.ArmorPiercingShotAtkUpRate)); steps.push({ k: 'pierce', label: 'Armour-piercing shot (Female Gunman)', x: att.S.ArmorPiercingShotAtkUpRate, v: ap }); }
   ap = dmgF(ap * dmgF(att.spec.atkScale || 1));
   if ((att.spec.atkScale || 1) !== 1) steps.push({ k: 'scale', label: 'Hater attack scale', x: att.spec.atkScale });
   if (opt.charge && opt.charge !== 1) { ap = dmgF(ap * dmgF(opt.charge)); steps.push({ k: 'charge', label: 'Charge', x: opt.charge }); }
@@ -643,11 +712,14 @@ function dmgHit(att, tgt, move, opt) {
   if (opt.back) { d = dmgF(d * dmgF(dmgConst('BACKDMG_INC_PER', 1200) / 1000)); steps.push({ k: 'back', label: 'Hit from behind', x: dmgConst('BACKDMG_INC_PER', 1200) / 1000 }); }
   if (opt.dodging) { d = dmgF(d * dmgF(dmgConst('EVADE_DAMAGE_RATE', 800) / 1000)); steps.push({ k: 'dodge', label: 'Target dodging', x: 0.8 }); }
   if (opt.down) { d = dmgF(d * dmgF(tgt.downRate)); steps.push({ k: 'down', label: 'Target knocked down', x: tgt.downRate }); }
-  if (opt.head) {
+  if (opt.head && pierce) steps.push({ k: 'head', label: 'Headshot (an armour-piercing burst has no hit bone: no bonus)', x: 1 });
+  else if (opt.head) {
     const h = dmgHeadshot(att, opt.arm, move, tgt);
-    d = dmgF(d * h.rate); steps.push({ k: 'head', label: 'Headshot' + (h.why ? ` (${h.why})` : ` (base ×${h.base} × weapon ${h.weapon}%${h.up !== 1 ? ` × decals ×${h.up.toFixed(2)}` : ''})`), x: h.rate });
+    d = dmgF(d * h.rate); steps.push({ k: 'head', label: 'Headshot' + (h.why ? ` (${h.why})` : ` (base ×${h.base} × weapon ${h.weapon}%${h.up !== 1 ? ` × decals ×${h.up.toFixed(2)}` : ''}${h.mode ? ` × ${h.mode} bullet ${h.modePct}%` : ''}${h.rate === 1 && h.mode ? ', raised to ×1' : ''})`), x: h.rate });
   }
-  if (tgt.phoenix && tgt.enemy && a.split[4] > 0) { const r = dmgF(1 - dmgF(tgt.phoenix.vals[2] * DMG_P01)); d = dmgF(d * r); steps.push({ k: 'phoenix', label: 'Target Phoenix decal (fire)', x: r }); }
+  if (tgt.phoenix && tgt.enemy && split[4] > 0) { const r = dmgF(1 - dmgF(tgt.phoenix.vals[2] * DMG_P01)); d = dmgF(d * r); steps.push({ k: 'phoenix', label: 'Target Phoenix decal (fire)', x: r }); }
+  // a fighter spinning a flail (BrgAnimNotify_ShotDamageReduction) takes less from shots (DamageRevision, SHOT_DAMAGE_REDUCTION_FLAIL)
+  if (opt.flailSpin && (tgt.kind === 'fighter' || tgt.kind === 'screamer') && split[3] > 0) { const r = dmgF(dmgConst('SHOT_DAMAGE_REDUCTION_FLAIL', 500) / 1000); d = dmgF(d * r); steps.push({ k: 'flail', label: 'Target spinning a flail (shots)', x: r }); }
   // CauserDamageRevision: all computed from the same damage and added
   const base = d;
   const adds = [];
@@ -657,6 +729,8 @@ function dmgHit(att, tgt, move, opt) {
   if (opt.stomp && S.DownAttackDamageUpRate > 0) adds.push(['Stomp', dmgF(base * S.DownAttackDamageUpRate)]);
   if (!naked && (a.doubleGrip) && S.DoubleGripAttackDamageUpRate > 0) adds.push(['Two-handed', dmgF(base * S.DoubleGripAttackDamageUpRate)]);
   if (opt.payback > 0) adds.push(['Payback pool', dmgF(opt.payback)]);
+  // a flail attack that lands while the target is attacking (MorningStarAtkState + bDamageCounter): + FLAIL_COUNTER_DAMAGE_RATE %
+  if (opt.counter && !naked && a.num === 24 && /^ANI_WP_ATK_WP24_/.test((move && move.id) || '')) adds.push(['Flail counter hit', dmgF(base * dmgF(dmgConst('FLAIL_COUNTER_DAMAGE_RATE', 40) / 100))]);
   if (S.ZeroPosAtkUpRate > 0 && a.gun && opt.dist != null) {
     const min = S.ZeroPosDistMin, max = S.ZeroPosDistMax, range = max - min;
     if (range > 0) { const r = dmgF(S.ZeroPosAtkUpRate * Math.max(0, range - Math.max(0, opt.dist * 100 - min)) / range); if (r > 0) adds.push(['Close-range shot', dmgF(base * r)]); }
@@ -669,7 +743,6 @@ function dmgHit(att, tgt, move, opt) {
   if (d >= 0 && d < 1) d = 1;
   // elements
   let fin = 0;
-  const split = naked ? [0, 0, 100, 0, 0, 0, 0] : a.split;
   const elemParts = [];
   for (let e = 1; e <= 6; e++) if (split[e]) { const part = dmgF(dmgF(dmgF(d * dmgF(split[e] / 100))) * dmgF(tgt.resist[e])); fin = dmgF(fin + part); elemParts.push([`${DMG_ELEMENTS[e]} ${split[e]}% × ${Math.round(tgt.resist[e] * 100)}%`, Math.round(part * 10) / 10]); }
   if (fin > 0 && fin < 1) fin = 1;
@@ -701,7 +774,7 @@ function dmgHit(att, tgt, move, opt) {
       guarded = opt.justGuard ? 0 : Math.trunc(dmgF(dmgF(dmgF(fin * dmgF(gb)) * dmgF(w)) * dmgF(tgt.guardRate || 1)));
     }
   }
-  return { atk, damage: fin, guarded, steps, critMul, rage };
+  return { atk, damage: fin, guarded, steps, critMul, rage, split, hitId };
 }
 
 // Critical chance for this attacker against this target (percent, 0-100).
@@ -741,14 +814,15 @@ function dmgResult(att, tgt, move, opt) {
   const avg = (lo.damage + hi.damage) / 2, avgC = (clo.damage + chi.damage) / 2;
   const expected = avg * (1 - chance / 100) + avgC * chance / 100;
   const perMove = expected * hits;
-  const burn = m && m.burnTicks && m.burnTicks[0] && a.split[4] > 0 ? m.burnTicks[0] : 0;
-  let burnTick = 0;
+  // burn: each tick is FIRE_WEP_DOT_PER (7%) of the attack power of the hit that set it, crit and roll included
+  const burn = m && m.burnTicks && m.burnTicks[0] && lo.split[4] > 0 ? m.burnTicks[0] : 0;
+  let burnTick = 0, burnTickCrit = 0;
   if (burn) {
     const rate = a.num === 7 ? att.S.FireDmgUpRateFlameRadiation : a.num === 40 ? att.S.FireDmgUpRateFireBaton : 1;
-    const raw = Math.max(1, Math.trunc(dmgF(dmgF(lo.atk * dmgF(dmgConst('FIRE_WEP_DOT_PER', 70) / 1000)) * dmgF(rate))));
     const vitR = dmgF(dmgF(tgt.vit * dmgF(4)) / 100 + 1), def = dmgF(tgt.def * vitR);
-    burnTick = Math.max(1, Math.trunc(dmgF(dmgF(dmgF(raw - dmgF(raw * def / (500 + def))) * 0.9) * dmgF(tgt.resist[4]))));
+    const tick = atk => { const raw = Math.max(1, Math.trunc(dmgF(dmgF(atk * dmgF(dmgConst('FIRE_WEP_DOT_PER', 70) / 1000)) * dmgF(rate)))); return Math.max(1, Math.trunc(dmgF(dmgF(dmgF(raw - dmgF(raw * def / (500 + def))) * 0.9) * dmgF(tgt.resist[4])))); };
+    burnTick = tick(lo.atk); burnTickCrit = tick(chi.atk);
   }
   const kill = tgt.hp > 0 && expected > 0 ? Math.ceil(tgt.hp / (expected * pellets)) : null;
-  return { lo, hi, clo, chi, chance, hits, pellets, expected, perMove, burn, burnTick, kill, notes };
+  return { lo, hi, clo, chi, chance, hits, pellets, expected, perMove, burn, burnTick, burnTickCrit, kill, notes };
 }

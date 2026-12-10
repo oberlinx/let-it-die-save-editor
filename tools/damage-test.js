@@ -9,7 +9,13 @@
 // 2. CalcPartParam: the four parts in docs/damage-formula.md give the documented values.
 // 3. Headshot: the per-weapon rate (base × hsscl) only on shots; every gun lists its shot first.
 // 4. Screamer: DIY armour gives negative shot resistance (x1.05 per piece), the gear lists are filled.
-// 5. Sanity: for each fighter with a weapon in the given saves (default: those in tools/tests.config.json, first 3),
+// 5. Move elements and the M2G-87: a move with its own element row uses it; the FireFly fires the _FF_ shots; each
+//    M2G-87 bullet scales the headshot; a flail counter hit adds 40%. Numbers are from a logged game session.
+// 6. A logged fighter: a level 281 fighter rebuilt from its server data (decals, mastery 20, death count) and the gear,
+//    research and HP the game logged at one moment must give the game's own totals: arms (one truncation of attack +
+//    research, then decals), the fist in an empty hand, bare-body attack, defence with the bare 30, and stats. Then a
+//    jump attack uses the bare-body total with no weapon rates, and an armour-piercing shot doubles the arm total.
+// 7. Sanity: for each fighter with a weapon in the given saves (default: those in tools/tests.config.json, first 3),
 //    one hit on a Tuber and a boss gives a positive, finite number, min <= max, and crit >= non-crit.
 // masters.db comes from tools/tests.config.json ("masters").
 const fs = require('fs');
@@ -63,6 +69,49 @@ const ok = msg => console.log('  ok   ' + msg);
   const near = (a, b) => Math.abs(a - b) < 1e-4;
   if (!near(sc.none, 1) || !near(sc.one, 1.05) || !near(sc.three, 1.1) || sc.kind !== 'screamer') fail(`Screamer shot resistance: none ${sc.none}, one DIY piece ${sc.one}, three ${sc.three} (want 1, 1.05, 1.1)`); else ok('Screamer: DIY armour takes 5% more from shots per piece');
   if (!sc.heads || !sc.bodies || !sc.legs) fail('Screamer gear lists are empty'); else ok(`gear lists: ${sc.heads} head, ${sc.bodies} body, ${sc.legs} legs pieces`);
+
+  console.log('Move elements and the M2G-87');
+  const mv = ed.run(`(() => {
+    const mk = ptid => { const n = dmgPartWeaponNum(ptid), rec = dmgIdx().pt[ptid]; return { empty: false, num: n, gun: DMG_GUN_TYPES.has(n), hsscl: Number(rec.hsscl) || 0, split: (dmgIdx().atkattr[ptid] || [0, 0, 0, 0, 0, 0, 0]).slice() }; };
+    const att = a => ({ arms: { R: a, L: a }, S: { HeadShotDamageUpRate: dmgF(1.7) } });
+    const ff = mk('PT_ARM_WP056_0H1'), m2 = mk('PT_ARM_WP056_005'), ar = mk('PT_ARM_WP031_0B5');
+    const id = (a, x) => dmgHitAttackId(a, x);
+    const hs = (a, x) => Math.round(dmgHeadshot(att(a), 'R', { id: id(a, x) }, {}).rate * 1000) / 1000;
+    const sp = (a, x) => dmgHitSplit(a, false, id(a, x)).join(',');
+    return {
+      ffRifle: hs(ff, 'ANI_CH_ATK_WP56_Fire_01'), ffKnife: hs(ff, 'ANI_CH_ATK_WP56_Fire_03'), ffShotgun: hs(ff, 'ANI_CH_ATK_WP56_Fire_02'), m2Rage: hs(m2, 'ANI_CH_ATK_WP56_Special'), ar: hs(ar, 'ANI_CH_ATK_WP31_Fire'),
+      ffId: id(ff, 'ANI_CH_ATK_WP56_Fire_01'), m2Id: id(m2, 'ANI_CH_ATK_WP56_Fire_01'),
+      ffKnifeSplit: sp(ff, 'ANI_CH_ATK_WP56_Fire_03'), rageSplit: sp(m2, 'ANI_CH_ATK_WP56_Special'), bashSplit: sp(ar, 'ANI_CH_ATK_WP31_Attack'), shotSplit: sp(ar, 'ANI_CH_ATK_WP31_Fire'),
+      rows: Object.keys(dmgIdx().scaleAttr).length
+    };
+  })()`);
+  const mvWant = { ffRifle: 2.244, ffKnife: 2.72, ffShotgun: 1, m2Rage: 1, ar: 2.72, ffId: 'ANI_CH_ATK_WP56_FF_Fire_01', m2Id: 'ANI_CH_ATK_WP56_Fire_01', ffKnifeSplit: '0,80,0,0,20,0,0', rageSplit: '0,0,0,70,30,0,0', bashSplit: '0,0,100,0,0,0,0', shotSplit: '0,0,0,100,0,0,0' };
+  const mvBad = Object.keys(mvWant).filter(k => mv[k] !== mvWant[k]);
+  if (!mv.rows) fail('master_atk_scale_atkattr not loaded'); else ok(`${mv.rows} moves with their own element`);
+  if (mvBad.length) fail('move elements / M2G-87: ' + mvBad.map(k => `${k} ${mv[k]} (want ${mvWant[k]})`).join(', ')); else ok('M2G-87 bullets: rifle ×2.244, knife ×2.72, shotgun ×1 headshot; FireFly fires _FF_ shots; rage, bash and knife use their own elements');
+
+  console.log('Logged fighter');
+  const lf = ed.run(`(() => {
+    const spec = { cid: null, name: 'logged', type: 'COL', grade: 6, lb: 4, lvl: 281, stat: { hp: 45, str: 45, dex: 45, vit: 45, stm: 45, luk: 45 },
+      arms: { R: { ptid: 'PT_ARM_WP031_0B5', lvl: 15, dur: 11083 }, L: null }, quick: { R: [], L: [] },
+      armor: { HEAD: { ptid: 'PT_MIL_HEAD_022', lvl: 5, dur: 650 }, BODY: { ptid: 'PT_MIL_TOPS_022', lvl: 5, dur: 1650 }, LEGS: { ptid: 'PT_MIL_BTM_022', lvl: 5, dur: 1254 } },
+      slots: 9, decals: ['SKL_FIGHTER_STUP_02_P', 'SKL_ATKUP_DEFUP_P', 'SKL_SYLVIA_NMH_02_P', 'SKL_ARRNG_STATUP_ALL_P', 'SKL_CRIUP_ATKUP_01_P', 'SKL_WHITEFEATHER_P', 'SKL_FEMALE_GUNMAN_P', 'SKL_SUPER_ALLOY_DZ_P', 'SKL_NTHEAL_ATDFUPHPMAX_P'], decalsCut: [],
+      mastery: { PTARMTP_00: 20, PTARMTP_31: 20 }, research: { SLASH: 51.6000519, HIT: 48.7999725, SHOOT: 40.8000107, HEAD: 56.4001427, BODY: 55.4001389, LEGS: 52.4001274 },
+      totalDied: 4628, escdie: 0, enemy: false, atkScale: 1, defScale: 1 };
+    const b = dmgBuild(spec, { hpPct: 100 });
+    const t = b.total, cs = t.CharaStatus;
+    const tgt = dmgTargetCustom({ level: 1, hp: 1, def: 1000, vit: 0, resist: [0, 100, 100, 100, 100, 100, 100] });
+    const step = (r, k) => (r.steps.find(s => s.k === k) || {});
+    const jump = dmgHit(b, tgt, { id: 'ANI_CH_ATK_JUMPATTACK', rage: false }, { arm: 'R', roll: 0 });
+    const shot = dmgHit(b, tgt, { id: 'ANI_CH_ATK_WP31_Fire', rage: false }, { arm: 'R', roll: 0, armorPiercing: true });
+    const punch = dmgHit(b, tgt, { id: '', rage: false }, { arm: 'L', roll: 0 });
+    return { R: t.ArmRAttackPower, L: t.ArmLAttackPower, N: t.NakedAtkPower, D: t.DefencePower, stats: [cs.Str, cs.Dex, cs.Vit, cs.Luk, cs.Hp].join(','),
+      jumpAp: step(jump, 'arm').v, jumpAdj: step(jump, 'adjust').x, shotAp: step(shot, 'pierce').v, punchAp: step(punch, 'arm').v };
+  })()`);
+  const lfWant = { R: 17668, L: 117, N: 84, D: 35045, stats: '450,503,310,128,36720', jumpAp: 84, jumpAdj: 1, shotAp: 35336, punchAp: 117 };
+  const lfBad = Object.keys(lfWant).filter(k => lf[k] !== lfWant[k]);
+  if (lfBad.length) fail(`logged fighter: ${lfBad.map(k => `${k} ${lf[k]} (game ${lfWant[k]})`).join(', ')}`);
+  else ok('totals match the game: Assault Rifle 17668, fist 117, bare body 84, defence 35045, stats; jump attack 84 ×1; armour-piercing 35336');
 
   console.log('Sanity');
   let saves = process.argv.slice(2);

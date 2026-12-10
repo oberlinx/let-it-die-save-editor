@@ -12,7 +12,7 @@ const DMG = {
   spec: null,            // the editable copy of the fighter
   cond: null,            // dmgDefaultCond() + the inputs below
   arm: 'R', moveId: null,
-  opt: { hardDamage: false, back: false, head: false, down: false, dodging: false, backstab: false, stomp: false, guard: false, justGuard: false, counter: false, tired: false, blind: false, flipped: false, targetHpPct: 100, levelDiff: 0, payback: 0, dist: 0 },
+  opt: { hardDamage: false, flailSpin: false, armorPiercing: false, back: false, head: false, down: false, dodging: false, backstab: false, stomp: false, guard: false, justGuard: false, counter: false, tired: false, blind: false, flipped: false, targetHpPct: 100, levelDiff: 0, payback: 0, dist: 0 },
   tgt: { kind: 'tuber', tuber: 'ZAKO_SCRATCH', tlvl: 5, ffm: 'blackthunder', flvl: 4, boss: 'MBOSS1', blvl: 10, fcid: '', hkind: 'zombie', floor: '', defScale: null, spec: null, scr: { head: '', body: '', legs: '', plvl: 1, blvl: 1 }, custom: { hp: 10000, def: 1000, vit: 100, level: 1, resist: [0, 100, 100, 100, 100, 100, 100] } },
   share: true
 };
@@ -156,7 +156,7 @@ function dmgAttackerHtml(att, res) {
     const idx = curP ? quick.findIndex(q => q === curP || (q.ptid === curP.ptid && q.lvl === curP.lvl)) : -1;
     const opts = [['-1', 'Bare hands']].concat(quick.map((q, i) => [String(i), (PT_INDEX[q.ptid] || {}).name || q.ptid]));
     const rec = curP && PT_INDEX[curP.ptid];
-    const detail = a.empty ? `<span class="id">Bare-hand attack ${dmgNum(att.total.NakedAtkPower)}</span>` :
+    const detail = a.empty ? `<span class="id">Fist attack ${dmgNum(a.base)}${a.research ? ` + research ${dmgNum(a.research)}` : ''} × mastery ${(1 + a.masteryAtk / 100).toFixed(2)} = ${dmgNum(a.attack)} · with decals ${dmgNum(hand === 'L' ? att.total.ArmLAttackPower : att.total.ArmRAttackPower)} · kicks and jump attacks use ${dmgNum(att.total.NakedAtkPower)}</span>` :
       `<span class="id">+${displayFromRaw(rec, curP.lvl)} · attack ${dmgNum(a.base)}${a.research ? ` + research ${dmgNum(a.research)}` : ''} × mastery ${(1 + a.masteryAtk / 100).toFixed(2)} = ${dmgNum(a.attack)} · ${a.split.map((v, e) => v ? `${DMG_ELEMENTS[e]} ${v}%` : '').filter(Boolean).join(', ')}${a.doubleGrip ? ' · two-handed' : ''}</span>`;
     return `<div class="dmgHand ${DMG.arm === hand ? 'on' : ''}">
       <label class="dmgRadio"><input type="radio" name="dmg-arm" value="${hand}" ${DMG.arm === hand ? 'checked' : ''}> ${hand === 'R' ? 'Right hand' : 'Left hand'}</label>
@@ -255,9 +255,11 @@ function dmgSituationHtml(att, tgt, res) {
   const ck = (k, l, t) => `<label class="dmgCheck" ${t ? `title="${escapeHtml(t)}"` : ''}><input type="checkbox" data-dmg-check="opt:${k}" ${o[k] ? 'checked' : ''}> ${escapeHtml(l)}</label>`;
   return `<div class="eyebrow" style="margin-bottom:6px;">Situation</div>
     <div class="dmgChecks">
-      ${ck('back', 'Hit from behind (×1.2)')}${ck('head', `Headshot (×${+dmgHeadshot(att, DMG.arm, res && res.move, tgt).rate.toFixed(2)})`, 'Only shots from weapons with a headshot rating get a bonus: ×4 × the rating × headshot decals. Ratings: Bow 700%, M2G-87 100%, Sniper Rifle 65%, Assault Rifle 40%, Revolver 35%, Rocket Launcher 30%. Melee hits and every other weapon get ×1.')}${ck('down', 'Target knocked down')}${ck('dodging', 'Target dodging (×0.8)')}
-      ${ck('counter', 'Target attacking (crit ×1.5)')}${ck('tired', 'Target out of stamina (crit ×2)')}${ck('blind', 'Target blinded (crit ×2)')}${ck('flipped', 'Target just-guarded off (crit ×2)')}
+      ${ck('back', 'Hit from behind (×1.2)')}${ck('head', `Headshot (×${+dmgHeadshot(att, DMG.arm, res && res.move, tgt).rate.toFixed(2)})`, 'Only shots from weapons with a headshot rating get a bonus: ×4 × the rating × headshot decals. Ratings: Bow 700%, M2G-87 100%, Sniper Rifle 65%, Assault Rifle 40%, Revolver 35%, Rocket Launcher 30%. The M2G-87 then scales it by its bullet: rifle 33%, knife 40%, fireworks 34%, shotgun, grenade and rocket 0 (×1). Melee hits, the M2G-87 rage move and every other weapon get ×1.')}${ck('down', 'Target knocked down')}${ck('dodging', 'Target dodging (×0.8)')}
+      ${ck('counter', 'Target attacking (crit ×1.5' + (att.arms[DMG.arm] && att.arms[DMG.arm].num === 24 ? ', flail +' + dmgConst('FLAIL_COUNTER_DAMAGE_RATE', 40) + '%' : '') + ')')}${ck('tired', 'Target out of stamina (crit ×2)')}${ck('blind', 'Target blinded (crit ×2)')}${ck('flipped', 'Target just-guarded off (crit ×2)')}
+      ${dmgCanArmorPierce(att, DMG.arm, res && res.move) ? ck('armorPiercing', `Armour-piercing shot (×${+att.S.ArmorPiercingShotAtkUpRate.toFixed(2)})`, `Female Gunman: after ${+att.S.ArmorPiercingShotTime.toFixed(1)} s holding a Military gun, the next shot bursts and hits everything nearby with ×${+att.S.ArmorPiercingShotAtkUpRate.toFixed(2)} attack. A burst never headshots.`) : ''}
       ${tgt.kind === 'ffm' && tgt.hardRate ? ck('hardDamage', `Hard-damage window open (×${tgt.hardRate})`) : ''}
+      ${(tgt.kind === 'fighter' || tgt.kind === 'screamer') ? ck('flailSpin', 'Target spinning a flail (shots ×' + dmgConst('SHOT_DAMAGE_REDUCTION_FLAIL', 500) / 1000 + ')', 'While a fighter spins a flail, hits with a shot element do less. Only counts if your hit has a shot element.') : ''}
       ${tgt.kind === 'fighter' ? ck('guard', 'Target guards', 'Blocked hits shrink by its weapon guard rate') + (o.guard ? ck('justGuard', 'Just guard') : '') : ''}
     </div>`;
 }
@@ -286,7 +288,6 @@ function dmgResultHtml(att, tgt, res) {
   if (!res.move.id) estimates.push('no move data');
   if (res.move.id && !dmgMoveScale(res.move.id).found) estimates.push('this move has no attack-scale row');
   if (/Throw|BackDrop|Back_0/.test(res.move.id || '')) estimates.push('throws and finishers may set their attack ID in code');
-  if (att.arms[DMG.arm].empty) estimates.push('bare-hand mastery');
   return `<div class="eyebrow" style="margin-bottom:8px;">Result <span class="id" style="text-transform:none; letter-spacing:0;">${escapeHtml(res.move.label)} on ${escapeHtml(tgt.name)}${tgt.sub ? ' ' + escapeHtml(tgt.sub) : ''}</span></div>
     <div class="dmgBigs">
       <div class="dmgBig main"><label>Damage per hit</label><b>${range(r.lo.damage, r.hi.damage)}</b><span class="id">random roll ×1.000 to ×1.049</span></div>
@@ -294,7 +295,7 @@ function dmgResultHtml(att, tgt, res) {
       <div class="dmgBig"><label>Average per hit</label><b>${dmgNum(r.expected)}</b><span class="id">crits counted in</span></div>
       <div class="dmgBig"><label>Hits per move</label><b>${r.hits}${r.pellets > 1 ? ` × ${r.pellets}` : ''}</b><span class="id">${r.hits > 1 ? 'hit windows in the move' : res.move.m && res.move.m.hit && res.move.m.hit[0] === 'Every' ? 'repeats while held' : ''}</span></div>
       <div class="dmgBig"><label>Hits to kill</label><b>${r.kill != null ? dmgNum(r.kill) : '—'}</b><span class="id">${tgt.hp ? 'at ' + dmgNum(tgt.hp) + ' HP, average hits' : ''}</span></div>
-      ${r.burn ? `<div class="dmgBig"><label>Burn</label><b>${dmgNum(r.burnTick)} × ${r.burn}</b><span class="id">per second, after the hit</span></div>` : ''}
+      ${r.burn ? `<div class="dmgBig"><label>Burn</label><b>${range(r.burnTick, r.burnTickCrit)} × ${r.burn}</b><span class="id">per second; 7% of the hit's attack, so a crit burns harder</span></div>` : ''}
       ${guard}
     </div>
     ${r.notes.length || estimates.length ? `<div class="capNote">${r.notes.map(escapeHtml).join(' ')}${estimates.length ? ` <i>Estimate:</i> ${escapeHtml(estimates.join('; '))}.` : ''}</div>` : ''}

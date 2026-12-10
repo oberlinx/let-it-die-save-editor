@@ -48,8 +48,23 @@ Atk = AttackPower × AdjustRate × StatusRate × MotionRate × RandRate × CritR
 
 - **AttackPower** (`GetAttackPower`)
   - Fighters (`BrgCommonPawn_CustomChara.GetAttackPower`): the weapon arm's
-    `mTotalStatus.ArmLAttackPower` / `ArmRAttackPower` (or `NakedAtkPower` when bare-handed),
-    × `mBaseAtkUpScale` × charge rate × weapon power-up rate.
+    `mTotalStatus.ArmLAttackPower` / `ArmRAttackPower`, × `mBaseAtkUpScale` × charge rate × weapon
+    power-up rate.
+  - **An empty hand** holds the fist part `PT_ARM_WP000_001` (attack 10, blunt). Its total is
+    `trunc((10 + blunt research) × (1 + bare-hand mastery))` plus decals, and a punch uses it like a
+    weapon: the arm's element and faction decal rates apply. Logged: 10 + 4 research, mastery 20 (×4.7) = 65,
+    with decals 117.
+  - **Bare-body moves** use `NakedAtkPower` (`IsUseNakedAttackPower`): anything played from `KickAtkState`,
+    `DropKickAtkState`, `BackAtkState` (the back grab, `BackDrop_01`-`06`), `JumpAtkState` (`JUMPATTACK` and
+    its `JumpAttack_02` animation) or a non-weapon `StompAtkState` (`STOMP`, `STOMP_02`; the Stun Rod and
+    Drill weapon stomps use the arm). `GetCurrentUseArm` then returns 2, so `GetWeaponSkillAtkUpRate`
+    adds no weapon, element or faction rate. Logged: a jump attack with a Military weapon in hand had
+    attack 66 (the naked total) and rate ×1, where that weapon's hits had ×1.5. `Back_01/02`, `Counter` and
+    the throws were not traced to these states and use the arm.
+  - `NakedAtkPower` = `trunc(NAKED_ATK × (1 + bare-hand mastery))` plus decals.
+    **Game quirk:** `SkillStatusUpdateOnly` (run after taking or dealing damage and on aggro changes)
+    rebuilds the totals without `MasterLevelStatusUpdate`, so until the next full update the bare body is
+    10 + decals (logged: 14 instead of 66). The calculator shows the full value.
     For Rage moves it is also × the rage rate (see **Rage moves**, below).
   - Ordinary enemies: `mFinalAttackPower` = `NAKED_ATK` (10). Their damage comes from STR/DEX.
   - Projectiles copy the shooter's attack power when fired and use it here (see **Guns and other projectiles**).
@@ -105,15 +120,22 @@ Then, in order:
 4. × headshot rate R on a hit to `HeadJT` / `neckJT` (`AdjustAttackPowerParts`). See **Headshot**, below:
    only projectiles get a bonus, and how much depends on the weapon.
 5. Target's `DamageRevision` (fighters): + human / non-human decal bonus, × fire reduction
-   decal, × Fire Rod reduction decal, × Morning Star shot reduction.
+   decal, × Fire Rod reduction decal, × Morning Star shot reduction: while a fighter spins its flail
+   (`BrgAnimNotify_ShotDamageReduction`), a hit with any shot element is × `SHOT_DAMAGE_REDUCTION_FLAIL` 500 / 1000 = 0.5.
 6. Attacker's `CauserDamageRevision` (fighters), all added on top of the current damage:
    skill-consume bonus, target HP high/low bonuses, backstab and stomp decals, two-handed decal,
-   opposite-gender decal, damage charge, combo first/second-hit decals, Morning Star counter,
+   opposite-gender decal, damage charge, combo first/second-hit decals, Morning Star counter (a flail attack that
+   lands while the target is attacking: + `FLAIL_COUNTER_DAMAGE_RATE` 40%),
    Archery stealth and distance, Home Run, Strike, Bean Ball, zero-range shooting.
 7. × 0.9 (`DMG_ADJUST_PER`).
 8. × `(1 − DamageDownRate)` from the target's mushroom effects (fighters only; see **Status ailments**, below).
 9. If 0 ≤ damage < 1, it becomes 1.
-10. **Elements**: for each element in the attack's split,
+10. **Elements**: for each element in the attack's split. The split is the move's own row in
+    `master_atk_scale_atkattr` when it has one (`SetAttackAttributeUseAttackID`), otherwise the weapon's. About 115
+    moves have their own: throws, backstabs, stomps, drop kicks and jump attacks are blunt; gun bashes are blunt;
+    the M2G-87 shots and rage, the Assault Rifle rage (fire 50 / shot 50), the Ice Hockey rage puck (shot 100) and
+    others have their own mix. Checked against 221 logged hits.
+    For each element,
     `part = Damage × (split% / 100) × target resistance multiplier`. Final damage = sum of parts.
 11. Final 0 < damage < 1 becomes 1, then truncated to int.
 
@@ -141,7 +163,9 @@ research code (`Research_Slash/Blow/Shoot`); 4–6 inferred from script and the 
 
 ### Defence
 
-- Fighters: `mTotalStatus.DefencePower` (built natively from armour) × `mBaseDefUpScale`.
+- Fighters: `mTotalStatus.DefencePower` × `mBaseDefUpScale`. The total is armour + research +
+  `NAKED_DEF` (30), and the percentage defence decals scale that whole base. Logged: armour 17320 + 30 =
+  17350, decals +17695, total 35045; `GetDefencePower` on a hit equals the total (× the Hater scale).
 - Ordinary enemies: `NAKED_DEF` (30). Their toughness comes from VIT.
 
 ### Haters and Four Horsemen
@@ -228,7 +252,7 @@ so matching gear does ×10 there.
 ### Equipment into totals (`ReflectionEquipStatus`, `0x140fb7120`)
 
 ```
-ArmL = trunc(ArmL × (1 + masteryL.AtkUpRate)) ; same for ArmR and the Add… values
+ArmL = trunc((attack + research) × (1 + masteryL.AtkUpRate))   ; one truncation (828 of 828 logged arms)
 Total.ArmLAttackPower += ArmL + ArmLAdd, then × mWeaponLAtkScale (truncated) ; same for R
 Total.DefencePower    += Defence + AddDefence
 stat bonus (%)         : Add.X += trunc(AddRate.X × Total.X / 100)
@@ -450,6 +474,9 @@ The `TargetHpHigh…`, `DifferGender…` and `ComboFirst/Second…` bonuses exis
   - `HeadShotDamageUpRate`: `HEADSHOTUP` `+P0` (70), `WHITEFEATHER` `+P1`, Sniper set.
   - hsscl by weapon: Archery 700 (R = 28), M2G-87 100, Sniper Rifle 65, Assault Rifle 40, Revolver 35,
     Rocket Launcher 30. Every other weapon is 0.
+  - M2G-87 bullets scale R again by `REDNAPALM_BULLET_HEADSHOT_*` / 100 (`BrgProjectile_RedNapalm*.GetHeadShotRate`):
+    shot 1 rifle 33, shot 2 shotgun 0, shot 3 knife 40, shot 4 grenade 0, shot 5 fireworks 34, shot 6 rocket 0.
+    With a ×1.7 headshot decal: rifle 4 × 1.0 × 1.7 × 0.33 = ×2.244, knife ×2.72 (both seen in game).
   - If R < 1 it becomes 1, so a 0-rated weapon's shot to the head is ×1.
   - Melee hits (not a projectile) get R = 1. The shooter must be able to headshot (`IsCanAttackHeadShot`):
     a player in a shot state with the aiming camera, or a drop kick, the Sniper Rifle rage move or an Archery attack.
@@ -685,7 +712,8 @@ Confirmed.
 
 - **At firing** (`BrgProjectile_Base.InitializeActivate`) the projectile copies the shooter's
   `GetAttackPower(attack ID)`. That includes weapon attack, charge rate, power-up rate and rage rate.
-  - It also copies the arm's weapon-element and category decal rates, and the weapon's element split.
+  - It also copies the arm's weapon-element and category decal rates. Its element split is the attack ID's own row
+    in `master_atk_scale_atkattr` if there is one, otherwise the weapon's (see Step 2, item 10).
   - It multiplies by `GetFloorAtkRate`, which is 1.0 for fighters. Grenades and fireworks thrown by other
     enemies use the floor's `gmcdmgscale / 100` instead.
 - **On a hit** the projectile calls the shooter's `TakeAttack` with that copied power. Step 1 then runs
@@ -708,7 +736,16 @@ Confirmed.
   - Rocket Launcher: × `RocketLauncherLastShotAtkUpRate`. The Rocket set, 3 pieces: +val5/100 = +1.0, so ×2.0.
 - **Armour-piercing shots** (`FEMALE_GUNMAN`):
   - The bullet doesn't make a normal hit. It bursts and hits every pawn within `mArmorPiercingExplodeRadius`.
-  - The power is × `ArmorPiercingShotAtkUpRate` (`+val1/100`, DB 100, so ×2.0).
+  - The power is × `ArmorPiercingShotAtkUpRate` (`+val1/100`, DB 100, so ×2.0). It multiplies the
+    projectile's copied attack power (the arm total) before Step 1: logged 13755 → 27510.
+  - It needs a Military gun in either hand (`IsEquipMilitaryGun`: any `BrgWeapon_GunBase` from a Military part,
+    and the M2G-87 is one) held for `ArmorPiercingShotTime` seconds. The burst's hit has no bone, so no headshot.
+  - The calculator offers it as **Armour-piercing shot** when the fighter has the decal and the hit is a shot.
+- **M2G-87 (WP056):** each mode fires its own bullet class, with its own elements and headshot scale.
+  - An M2G-87 whose element split has fire, electric or poison (the FireFly, `0H1` / `0H5`) fires the `_FF_` copies
+    of shots 1-3 (`BrgProjectile_RedNapalm*.InitializeSpawn`): same scale, own elements (rifle and shotgun fire 10 /
+    shot 90, knife fire 20 / slash 80, against shot 100, shot 100, slash 100 on the plain M2G-87).
+  - Its rage move (`ANI_CH_ATK_WP56_Special`, fire 30 / shot 70) is not a projectile, so it never headshots.
 - **Guarding** a projectile uses the 0.15 base rate (see **Guard**).
 
 ## Burn, shock and poison
@@ -728,7 +765,8 @@ None of these damage types is fixed or ignores defence. A tick can't crit, becau
   `KeepDamageMax > 0` and the fire part × fire resistance is at least 1 (`IsTakeKeepDamage`).
 - **Tick damage** (`TakeKeepAttack`):
   `int(Atk × 0.07 × FireKeepDamageUpRate)`, at least 1.
-  - `Atk` is the hit's Step 1 attack power, before defence.
+  - `Atk` is the hit's Step 1 attack power, before defence, with its random roll and crit (a crit burns harder;
+    every logged tick was exactly 7% of the hit that set it).
   - 0.07 is `FIRE_WEP DOT_PER` 70 / 1000.
   - `FireKeepDamageUpRate` comes from decals: `FireDmgUpRateFlameRadiation` for the Flamethrower and
     fireballs, and `FireDmgUpRateFireBaton` for the Fire Baton and its projectiles. Otherwise it is 1.
