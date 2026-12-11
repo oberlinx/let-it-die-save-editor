@@ -22115,7 +22115,7 @@ const DMG_ATTR_INDEX = { ATKATTR_SLASH: 1, ATKATTR_HIT: 2, ATKATTR_SHOOT: 3, ATK
 const DMG_STATS = [['hp', 'Hp'], ['str', 'Str'], ['dex', 'Dex'], ['vit', 'Vit'], ['stm', 'Stamina'], ['luk', 'Luk']];
 const DMG_PRMOFS = { PRMOFS_HP: 'Hp', PRMOFS_STM: 'Stamina', PRMOFS_STR: 'Str', PRMOFS_DEX: 'Dex', PRMOFS_VIT: 'Vit', PRMOFS_LUK: 'Luk' };
 const DMG_FACTIONS = { DRCAT_HOMECENTER: 'HomeCenter', DRCAT_MILITARY: 'Military', DRCAT_FANTASY: 'Fantasy', DRCAT_SPORT: 'Sport' };
-const DMG_FACTION_LABEL = { HomeCenter: 'DoD', Military: 'War Ensemble', Fantasy: 'Candle Wolf', Sport: 'M.I.L.K.' };
+const DMG_FACTION_LABEL = { HomeCenter: 'D.O.D. ARMS', Military: 'War Ensemble', Fantasy: 'Candle Wolf', Sport: 'M.I.L.K.' };
 const DMG_ARMOR_SITES = [['HEAD', 'EQSITE_HEAD', '_HEAD_', 'Research_Head', 'HEAD'], ['BODY', 'EQSITE_BODY', '_TOPS_', 'Research_Tops', 'BODY'], ['LEGS', 'EQSITE_LEGS', '_BTM_', 'Research_Btms', 'LEGS']];
 
 // PTARMTP number -> the game's EBrgWeaponType (what the decal script's GetWeaponType compares against).
@@ -23183,7 +23183,7 @@ function dmgTargetHtml(tgt) {
     ${tgt.noCrit ? '<div class="capNote">This fighter can\'t be crit (No Critical decal).</div>' : ''}
     ${T.kind === 'fighter' && T.hkind !== 'own' ? '<div class="capNote">A Hater uses the same fighter maths, with its defence × the floor\'s scale.</div>' : ''}
     ${T.kind === 'beast' ? '<div class="capNote">Animals have 2 HP, so any hit that deals 2 or more kills them (the game shows no damage number). Fire doesn\'t damage them: it roasts them into the cooked version. Hitting one you\'re holding kills it, so it can no longer be caught. Logged for a frog and a lizard; the other animals are assumed to be the same.</div>' : ''}
-    ${T.kind === 'screamer' ? '<div class="capNote">A Screamer is a generated zombie: no weapon, no decals, its defence from its gear × the scale of its floor (floors 1-3 are about ×0.05). Its gear sets its resistances, and some armour has negative resistance (each DoD piece takes 5% more from shots). The tab cannot see which gear a Screamer wears, so pick what you think it has, or work backwards from a hit.</div>' : ''}
+    ${T.kind === 'screamer' ? '<div class="capNote">A Screamer is a generated zombie: no weapon, no decals, its defence from its gear × the scale of its floor (floors 1-3 are about ×0.05). Its gear sets its resistances, and some armour has negative resistance (each D.O.D. ARMS piece takes 5% more from shots). The tab cannot see which gear a Screamer wears, so pick what you think it has, or work backwards from a hit.</div>' : ''}
     ${T.kind === 'ffm' ? `<div class="capNote">Built like a Hater with no decals: fixed gear at level 1, defence × ${tgt.defScale.toFixed(2)}. After the normal formula, the damage goes through ${escapeHtml(tgt.name)}'s own rate for your weapon${tgt.ffmType === 'whitesteel' ? '' : ' and a soft cap on hits over 1,000'}${tgt.hardRate ? `, and × ${tgt.hardRate} while the hard-damage window is open` : ''}. Thunder Rod and Fire Rod rates only count for HQ level 3+ rods.</div>` : ''}
     ${decals}`;
 }

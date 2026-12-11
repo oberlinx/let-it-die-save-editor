@@ -143,9 +143,9 @@ Then, in order:
 
 A Screamer is a generated zombie, so it takes the fighter maths: defence from its armour × the floor's `zmbdefup` scale,
 resistance `100 − armour resistance` per element. On floors 1-3 the scale is about ×0.01-0.05, so a Screamer there has almost no
-defence. Some armour has **negative** resistance: DoD pieces have `ATKATTR_SHOOT −5`, so each DoD piece takes 5% more from shots
+defence. Some armour has **negative** resistance: D.O.D. ARMS pieces have `ATKATTR_SHOOT −5`, so each D.O.D. ARMS piece takes 5% more from shots
 (105%, 110%, 115% with two or three pieces). Checked in game with a Mad Police +3 (DEX 684, no decals) on floor 1: plain hits of
-181,446 and 186,964 and critical hits of 278,144 and 279,713 all fall inside the calculator's range for one DoD piece (×1.05).
+181,446 and 186,964 and critical hits of 278,144 and 279,713 all fall inside the calculator's range for one D.O.D. ARMS piece (×1.05).
 A counter does not change the damage; it only multiplies the crit chance by 1.5. The calculator cannot see a Screamer's gear, so
 the Screamer target lets you pick it.
 
@@ -258,7 +258,7 @@ For weapons the durability rate used is the arm's `ArmL/ArmRBreakRate`, which sc
 
 Player only. On the four Hell stages, a part whose faction matches the stage gets ×(constant / 1000)
 on attack (weapons) or defence (armour). There are 24 constants:
-`CWHELL_*` (Candle Wolf), `DODHELL_*` (DoD), `MILKHELL_*` (M.I.L.K.) and `WEHELL_*` (War Ensemble),
+`CWHELL_*` (Candle Wolf), `DODHELL_*` (D.O.D. ARMS), `MILKHELL_*` (M.I.L.K.) and `WEHELL_*` (War Ensemble),
 each for normal / boss / 44CE floors and for ATKUP / DEFUP. They are all 10000 in this masters.db,
 so matching gear does ×10 there.
 
@@ -373,7 +373,7 @@ These change `Total.ArmL/RAttackPower`, `NakedAtkPower`, `DefencePower` or the s
 | `STATUP_FASTEAT_HPCUREUP` | all stats `+V2%`, eat speed, recovery | 80, 55, 5 |
 | `ARRANGE_STATUP_<faction>` | 3+ armour pieces of that faction: def `+P0` | 20 (8) |
 | `ARRANGE_STATUP_ALL` | 3+ pieces of any one faction: faction rate `+P0`, def `+P1`, crit `+V2` | 20, 20, 20 |
-| `PECKER_ABILITY_UP` | Pecker + DoD series 019: atk `+P0/P1/P2`, def `+P3/P4/P5` | |
+| `PECKER_ABILITY_UP` | Pecker + D.O.D. ARMS series 019: atk `+P0/P1/P2`, def `+P3/P4/P5` | |
 | Weapon "ability up" sets | def boosts for Spear, Thunder Rod, Flame Radiation, Morning Star, Fireworks, Square Timber, Hammer (3 pc) | |
 | `ATKUP_FORTGUARD`, `ATKDEFHPUP_FORTGUARD`, `ATKUP_GAUGEUP_FORT`, `ASSAULT_ATKUP_WOT` | atk (and def/HP) `+P0…`, only during a TDM battle. The `FORTGUARD` ones work only for enemy fighters (defenders) | |
 
@@ -976,7 +976,7 @@ They are built like a Hater with no decals:
 
   | Horseman | Armour (def total, Hell) | Hell resist sum (Slash, Blunt, Shoot, Fire, Elec, Poison) | Hell stat offsets | Hell weapons (atk, split) |
   |---|---|---|---|---|
-  | White Steel (DoD) | 9611 | 12, 24, 12, −24, −24, 24 | HP +12%, VIT +12%, STM −12% | WP055 3760 (Poison 90 / Shoot 10), WP054 3160 (Blunt 40 / Poison 60) |
+  | White Steel (D.O.D. ARMS) | 9611 | 12, 24, 12, −24, −24, 24 | HP +12%, VIT +12%, STM −12% | WP055 3760 (Poison 90 / Shoot 10), WP054 3160 (Blunt 40 / Poison 60) |
   | Red Napalm (MIL) | 9611 | 12, 12, 24, 24, −24, −24 | DEX +12%, VIT +12%, HP −12% | WP056 4044 (Shoot 70 / Fire 30) |
   | Black Thunder (FAN) | 9611 | 24, 12, 12, −24, 24, −24 | STR +12%, DEX +12%, VIT −12% | WP058 3033 (Elec 60 / Shoot 40), WP057 4104 (Elec 80 / Slash 20) |
   | Pale Wind (SPO) | 9611 | 16, 16, 16, −16, −16, −16 | VIT +12%, STM +12%, DEX −12% | WP059 3990 (Blunt 100) |
