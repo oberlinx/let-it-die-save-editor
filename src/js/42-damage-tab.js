@@ -13,7 +13,7 @@ const DMG = {
   cond: null,            // dmgDefaultCond() + the inputs below
   arm: 'R', moveId: null,
   opt: { hardDamage: false, flailSpin: false, armorPiercing: false, back: false, head: false, down: false, dodging: false, backstab: false, stomp: false, guard: false, justGuard: false, counter: false, tired: false, blind: false, flipped: false, targetHpPct: 100, levelDiff: 0, payback: 0, dist: 0 },
-  tgt: { kind: 'tuber', tuber: 'ZAKO_SCRATCH', tlvl: 5, ffm: 'blackthunder', flvl: 4, boss: 'MBOSS1', blvl: 10, fcid: '', hkind: 'zombie', floor: '', defScale: null, spec: null, scr: { head: '', body: '', legs: '', plvl: 1, blvl: 1 }, custom: { hp: 10000, def: 1000, vit: 100, level: 1, resist: [0, 100, 100, 100, 100, 100, 100] } },
+  tgt: { kind: 'tuber', beast: 'BST_FROG', tuber: 'ZAKO_SCRATCH', tlvl: 5, ffm: 'blackthunder', flvl: 4, boss: 'MBOSS1', blvl: 10, fcid: '', hkind: 'zombie', floor: '', defScale: null, spec: null, scr: { head: '', body: '', legs: '', plvl: 1, blvl: 1 }, custom: { hp: 10000, def: 1000, vit: 100, level: 1, resist: [0, 100, 100, 100, 100, 100, 100] } },
   share: true
 };
 const DMG_SEL = 'background:var(--bg); border:1px solid var(--panel-border); color:var(--text); padding:6px 7px; font-family:var(--mono); font-size:12px;';
@@ -86,6 +86,7 @@ function dmgBuildTarget() {
   if (T.kind === 'boss') return dmgTargetBoss(T.boss, Number(T.blvl));
   if (T.kind === 'ffm') return dmgTargetFfm(T.ffm, Number(T.flvl));
   if (T.kind === 'custom') return dmgTargetCustom(T.custom);
+  if (T.kind === 'beast') return dmgTargetBeast(T.beast);
   if (T.kind === 'screamer') {
     const sc = dmgFloorScale(T.floor, 'zombie');
     return dmgTargetScreamer({ head: T.scr.head, body: T.scr.body, legs: T.scr.legs, partLvl: T.scr.plvl, bodyLvl: T.scr.blvl }, T.defScale != null && T.defScale !== '' ? Number(T.defScale) : sc.def);
@@ -197,7 +198,7 @@ function dmgAttackerHtml(att, res) {
 
 function dmgTargetHtml(tgt) {
   const T = DMG.tgt;
-  const kinds = [['tuber', 'Tuber'], ['boss', 'Mid-boss or stage boss'], ['ffm', 'Four Horsemen'], ['screamer', 'Screamer'], ['fighter', 'Fighter (Hater)'], ['custom', 'Custom numbers']];
+  const kinds = [['tuber', 'Tuber'], ['boss', 'Mid-boss or stage boss'], ['ffm', 'Four Horsemen'], ['screamer', 'Screamer'], ['fighter', 'Fighter (Hater)'], ['beast', 'Animal'], ['custom', 'Custom numbers']];
   let pick = '';
   if (T.kind === 'tuber') {
     const list = dmgTubers(), cur = list.find(x => x.type === T.tuber) || list[0];
@@ -208,6 +209,8 @@ function dmgTargetHtml(tgt) {
   } else if (T.kind === 'ffm') {
     const list = dmgFfmList(), cur = list.find(x => x.type === T.ffm) || list[0];
     pick = dmgField('Horseman', `<select data-dmg-tgt="ffm" style="width:100%; ${DMG_SEL}">${dmgOpts(list.map(x => [x.type, x.name]), T.ffm)}</select>`) + dmgField('Difficulty', `<select data-dmg-tgt="flvl" style="width:100%; ${DMG_SEL}">${dmgOpts((cur ? cur.levels : []).map(l => [l, DMG_FFM_LEVELS[l] || 'Level ' + l]), T.flvl)}</select>`);
+  } else if (T.kind === 'beast') {
+    pick = dmgField('Animal', `<select data-dmg-tgt="beast" style="width:100%; ${DMG_SEL}">${dmgOpts(dmgBeastList().map(x => [x.type, x.name]), T.beast)}</select>`);
   } else if (T.kind === 'screamer') {
     const floors = arr(AP.dmgFloors).filter((f, i, a) => a.findIndex(x => x.id === f.id) === i);
     const stg = { S_MET: 'Metro', S_ARC: 'Arcade', S_AMS: 'Amusement', S_RFT: 'Rooftop', S_HZM: 'Between', S_HVN: 'Tower', S_LAS: 'Top' };
@@ -245,6 +248,7 @@ function dmgTargetHtml(tgt) {
     </div>
     ${tgt.noCrit ? '<div class="capNote">This fighter can\'t be crit (No Critical decal).</div>' : ''}
     ${T.kind === 'fighter' && T.hkind !== 'own' ? '<div class="capNote">A Hater uses the same fighter maths, with its defence × the floor\'s scale.</div>' : ''}
+    ${T.kind === 'beast' ? '<div class="capNote">Animals have 2 HP, so any hit that deals 2 or more kills them (the game shows no damage number). Fire doesn\'t damage them: it roasts them into the cooked version. Hitting one you\'re holding kills it, so it can no longer be caught. Logged for a frog and a lizard; the other animals are assumed to be the same.</div>' : ''}
     ${T.kind === 'screamer' ? '<div class="capNote">A Screamer is a generated zombie: no weapon, no decals, its defence from its gear × the scale of its floor (floors 1-3 are about ×0.05). Its gear sets its resistances, and some armour has negative resistance (each DIY piece takes 5% more from shots). The tab cannot see which gear a Screamer wears, so pick what you think it has, or work backwards from a hit.</div>' : ''}
     ${T.kind === 'ffm' ? `<div class="capNote">Built like a Hater with no decals: fixed gear at level 1, defence × ${tgt.defScale.toFixed(2)}. After the normal formula, the damage goes through ${escapeHtml(tgt.name)}'s own rate for your weapon${tgt.ffmType === 'whitesteel' ? '' : ' and a soft cap on hits over 1,000'}${tgt.hardRate ? `, and × ${tgt.hardRate} while the hard-damage window is open` : ''}. Thunder Rod and Fire Rod rates only count for HQ level 3+ rods.</div>` : ''}
     ${decals}`;

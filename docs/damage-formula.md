@@ -168,6 +168,14 @@ research code (`Research_Slash/Blow/Shoot`); 4–6 inferred from script and the 
   17350, decals +17695, total 35045; `GetDefencePower` on a hit equals the total (× the Hater scale).
 - Ordinary enemies: `NAKED_DEF` (30). Their toughness comes from VIT.
 
+### Animals (`BrgPawn_MushBeast*`)
+
+The catchable animals (frog, lizard, rat and the rest of `master_beast`) take the normal formula with defence
+`NAKED_DEF` (30), VIT 10 (×1.4) and no resistance (`GetDeffecneAttributePower` is the base 1.0). They have
+2 HP, so any hit of 2 or more kills; the game shows no damage number. `MushBeastBase.TakeDamage` adds:
+fire roasts them (cooked item, no damage), stomps go through `StompDamage`, and hitting one you hold kills it
+so it can no longer be caught. Logged for a frog and a lizard (both hits exact); the others are assumed the same.
+
 ### Haters and Four Horsemen
 
 Haters (`BrgPawn_CustomCharaAI`) use the fighter path. `mBaseAtkUpScale` / `mBaseDefUpScale`

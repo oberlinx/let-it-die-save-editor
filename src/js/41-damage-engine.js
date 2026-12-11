@@ -542,6 +542,12 @@ function dmgTargetFfm(type, lvl) {
     downRate: dmgConst('DOWN_DAMAGE_DECREASE_RATE', 650) / 1000, hardRate: P.HARDDAMAGEADJUSTRATE && type !== 'whitesteel' && type !== 'rednapalm' ? P.HARDDAMAGEADJUSTRATE / 1000 : 0
   };
 }
+// Catchable animals (BrgPawn_MushBeast*): logged with 2 HP, NAKED_DEF, VIT 10 and no resistance
+// (GetDeffecneAttributePower is the base 1.0). Any hit that deals 2 kills; fire roasts them instead.
+function dmgBeastList() { return arr(AP && AP.bsts).slice().sort((a, b) => (a.idx || 0) - (b.idx || 0)).map(b => ({ type: b.id, name: (BST_INDEX[b.id] || {}).name || b.id })); }
+function dmgTargetBeast(type) {
+  return { kind: 'beast', name: (BST_INDEX[type] || {}).name || type || 'Animal', sub: 'animal', level: 1, hp: 2, def: dmgConst('NAKED_DEF', 30), vit: 10, luk: 10, resist: [0, 1, 1, 1, 1, 1, 1], downRate: dmgConst('DOWN_DAMAGE_DECREASE_RATE', 650) / 1000, canPoison: false };
+}
 function dmgTargetCustom(o) {
   return { kind: 'custom', name: 'Custom target', sub: '', level: Number(o.level) || 1, hp: Number(o.hp) || 0, def: Number(o.def) || 0, vit: Number(o.vit) || 0, luk: 0, resist: [0].concat([1, 2, 3, 4, 5, 6].map(e => (Number(o.resist && o.resist[e]) || 0) / 100)), downRate: dmgConst('DOWN_DAMAGE_DECREASE_RATE', 650) / 1000 };
 }

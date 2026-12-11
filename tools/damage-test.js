@@ -15,6 +15,7 @@
 //    research and HP the game logged at one moment must give the game's own totals: arms (one truncation of attack +
 //    research, then decals), the fist in an empty hand, bare-body attack, defence with the bare 30, and stats. Then a
 //    jump attack uses the bare-body total with no weapon rates, and an armour-piercing shot doubles the arm total.
+//    Animals (logged frog and lizard): 2 HP, defence 30, VIT 10, no resistance, so a punch kills one.
 // 7. Sanity: for each fighter with a weapon in the given saves (default: those in tools/tests.config.json, first 3),
 //    one hit on a Tuber and a boss gives a positive, finite number, min <= max, and crit >= non-crit.
 // masters.db comes from tools/tests.config.json ("masters").
@@ -105,13 +106,15 @@ const ok = msg => console.log('  ok   ' + msg);
     const jump = dmgHit(b, tgt, { id: 'ANI_CH_ATK_JUMPATTACK', rage: false }, { arm: 'R', roll: 0 });
     const shot = dmgHit(b, tgt, { id: 'ANI_CH_ATK_WP31_Fire', rage: false }, { arm: 'R', roll: 0, armorPiercing: true });
     const punch = dmgHit(b, tgt, { id: '', rage: false }, { arm: 'L', roll: 0 });
+    const frog = dmgTargetBeast('BST_FROG'), frogHit = dmgHit(b, frog, { id: '', rage: false }, { arm: 'L', roll: 0 });
     return { R: t.ArmRAttackPower, L: t.ArmLAttackPower, N: t.NakedAtkPower, D: t.DefencePower, stats: [cs.Str, cs.Dex, cs.Vit, cs.Luk, cs.Hp].join(','),
-      jumpAp: step(jump, 'arm').v, jumpAdj: step(jump, 'adjust').x, shotAp: step(shot, 'pierce').v, punchAp: step(punch, 'arm').v };
+      jumpAp: step(jump, 'arm').v, jumpAdj: step(jump, 'adjust').x, shotAp: step(shot, 'pierce').v, punchAp: step(punch, 'arm').v,
+      frog: [frog.hp, frog.def, frog.vit, frog.resist.join(','), dmgBeastList().length > 20, frogHit.damage >= frog.hp].join(' ') };
   })()`);
-  const lfWant = { R: 17668, L: 117, N: 84, D: 35045, stats: '450,503,310,128,36720', jumpAp: 84, jumpAdj: 1, shotAp: 35336, punchAp: 117 };
+  const lfWant = { R: 17668, L: 117, N: 84, D: 35045, stats: '450,503,310,128,36720', jumpAp: 84, jumpAdj: 1, shotAp: 35336, punchAp: 117, frog: '2 30 10 0,1,1,1,1,1,1 true true' };
   const lfBad = Object.keys(lfWant).filter(k => lf[k] !== lfWant[k]);
   if (lfBad.length) fail(`logged fighter: ${lfBad.map(k => `${k} ${lf[k]} (game ${lfWant[k]})`).join(', ')}`);
-  else ok('totals match the game: Assault Rifle 17668, fist 117, bare body 84, defence 35045, stats; jump attack 84 ×1; armour-piercing 35336');
+  else ok('totals match the game: Assault Rifle 17668, fist 117, bare body 84, defence 35045, stats; jump attack 84 ×1; armour-piercing 35336; animals 2 HP, defence 30, VIT 10, no resistance, a punch kills');
 
   console.log('Sanity');
   let saves = process.argv.slice(2);
