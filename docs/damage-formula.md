@@ -243,9 +243,14 @@ For weapons the durability rate used is the arm's `ArmL/ArmRBreakRate`, which sc
 - **Right arm** (site 1) adds `attack` to `ArmRAttackPower`; **left arm** (site 2) to `ArmLAttackPower`.
 - **Research**: for each element listed on the weapon in `master_part_atkattr`,
   Slash → + `attack × Research_Slash × 0.01`, Blunt → `Research_Blow`, Shoot → `Research_Shoot`
-  (each truncated). The bonus uses the full `attack`, whatever the element's split percentage.
+  The bonus uses the full `attack`, whatever the element's split percentage.
 - **Armour** (sites 0 head, 3 top, 4 bottom) adds `defence` to `DefencePower`, then
-  + `defence × Research_Head/Tops/Btms × 0.01` (truncated).
+  + `defence × Research_Head/Tops/Btms × 0.01`.
+- **Research rounding** (`0x140fa45d7`): each bonus is not truncated on its own. It is worked out in float32,
+  added to the running total (the arm's attack, or the defence of all armour so far) as a float32, and only
+  then truncated: `total = trunc(f32(attack × rate) × 0.01 + total)`. So a bonus a hair under a whole number
+  still counts in full: 750 × 41.6% = 311.99998, and 750 + 311.99998 is stored as 1062 (truncating the bonus
+  alone gives 1061). With one save's research rates, about 0.2% of weapon levels and 0.1% of armour levels change by 1.
 - **Resistances**: each armour piece's `master_part_defattr` values are summed per element.
 - **Stat bonuses**: `master_part_param_offset` (`PRMOFS_HP/STM/STR/DEX/VIT/LUK`) are summed.
 

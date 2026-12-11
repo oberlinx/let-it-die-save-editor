@@ -22250,10 +22250,18 @@ function dmgPartStatus(p) {
 
 // The part an empty hand holds.
 const DMG_FIST_PART = 'PT_ARM_WP000_001';
+// Research (GetEquipStatus, 0x140fa45d7): each bonus (part value × rate × 0.01, float32) is added to the running
+// total as a float32 and only then truncated, so a bonus a hair under a whole number (750 × 41.6% = 311.99998) still
+// rounds up when the sum can't hold the fraction (750 + 311.99998 -> 1062). Truncating each bonus alone gave 1061.
+function dmgResearchOnto(total, value, rate) {
+  return Math.trunc(dmgF(dmgF(dmgF(value * dmgF(rate || 0)) * DMG_P01) + dmgF(total)));
+}
 // Weapon research: the slash / blunt / shot rates, each on the part's attack, for the elements the part has.
+// Returns the amount added to the attack.
 function dmgResearchAdd(attack, split, research) {
-  const r = (on, rate) => on ? Math.trunc(dmgF(dmgF(attack * dmgF(rate || 0)) * DMG_P01)) : 0;
-  return r(split[1], research.SLASH) + r(split[2], research.HIT) + r(split[3], research.SHOOT);
+  let t = attack;
+  for (const [e, k] of [[1, 'SLASH'], [2, 'HIT'], [3, 'SHOOT']]) if (split[e]) t = dmgResearchOnto(t, attack, research[k]);
+  return t - attack;
 }
 
 // ---- fighters from the save ----
@@ -22350,7 +22358,8 @@ function dmgBuild(spec, cond, opts) {
     const p = spec.armor && spec.armor[key];
     const st = p ? dmgPartStatus(p) : null;
     if (!st) continue;
-    const add = Math.trunc(dmgF(dmgF(st.defence * dmgF(research[rkey] || 0)) * DMG_P01));
+    // added onto the running defence of all armour so far (head, then top, then bottom), as the game does
+    const add = dmgResearchOnto(defence + st.defence, st.defence, research[rkey]) - (defence + st.defence);
     const fac = DMG_FACTIONS[st.rec.drcat] || null;
     armor[key] = { part: p, rec: st.rec, defence: st.defence, research: add, faction: fac, series: st.rec.series || '' };
     defence += st.defence + add;

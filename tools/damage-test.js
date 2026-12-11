@@ -16,7 +16,8 @@
 //    research, then decals), the fist in an empty hand, bare-body attack, defence with the bare 30, and stats. Then a
 //    jump attack uses the bare-body total with no weapon rates, and an armour-piercing shot doubles the arm total.
 //    Animals (logged frog and lizard): 2 HP, defence 30, VIT 10, no resistance, so a punch kills one.
-// 7. Sanity: for each fighter with a weapon in the given saves (default: those in tools/tests.config.json, first 3),
+// 7. Research rounding: each research bonus is added to the running total as a float32, then truncated.
+// 8. Sanity: for each fighter with a weapon in the given saves (default: those in tools/tests.config.json, first 3),
 //    one hit on a Tuber and a boss gives a positive, finite number, min <= max, and crit >= non-crit.
 // masters.db comes from tools/tests.config.json ("masters").
 const fs = require('fs');
@@ -115,6 +116,16 @@ const ok = msg => console.log('  ok   ' + msg);
   const lfBad = Object.keys(lfWant).filter(k => lf[k] !== lfWant[k]);
   if (lfBad.length) fail(`logged fighter: ${lfBad.map(k => `${k} ${lf[k]} (game ${lfWant[k]})`).join(', ')}`);
   else ok('totals match the game: Assault Rifle 17668, fist 117, bare body 84, defence 35045, stats; jump attack 84 ×1; armour-piercing 35336; animals 2 HP, defence 30, VIT 10, no resistance, a punch kills');
+
+  console.log('Research rounding');
+  const rr = ed.run(`(() => {
+    const R = { SLASH: 50.8, HIT: 47.2, SHOOT: 41.6 };
+    const sp = dmgIdx().atkattr['PT_ARM_WP007_001'], st = dmgPartStatus({ ptid: 'PT_ARM_WP007_001', lvl: 17, dur: null });
+    return [dmgResearchOnto(750, 750, 41.6), Math.trunc(dmgF(dmgF(750 * dmgF(41.6)) * DMG_P01)), st.attack, st.attack + dmgResearchAdd(st.attack, sp, R)].join(' ');
+  })()`);
+  // 750 × 41.6% is 311.99998 in float32: alone it truncates to 311, but the game adds it to 750 first (1062)
+  const rrWant = '1062 311 750 1062';
+  if (rr !== rrWant) fail(`research onto the running total gave ${rr}, want ${rrWant}`); else ok('research is added to the running total before truncating (750 + 41.6% = 1062, not 1061)');
 
   console.log('Sanity');
   let saves = process.argv.slice(2);
