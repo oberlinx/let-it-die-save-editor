@@ -153,7 +153,7 @@ The rest need an input. An input only appears when an equipped decal needs it, s
 | Stealth backstab / stomp | `LESDMG_STEALTH`, `LESDMGFALL_…`, `DISCOUNT_ALL_NMH`, `WDMG_DOWN` |
 | Shot distance | `ZERO_POSITION_SHOT_WOT`, Revolver/Rocket sets, out-of-range shooting |
 | Payback pool | `ATK_CHARGED`, Battle Axe set |
-| Fort assault (attack or defence) | Fort decals |
+| TDM battle (attack or defence) | TDM decals |
 | Chance-based bonuses: on / average / off | Home Run, Bowling, Pitching Machine sets, no-damage chance |
 
 Two inputs fill in from the save where they can: total deaths, and the floor of the current run.

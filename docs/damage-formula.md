@@ -184,7 +184,7 @@ each as `(100 + value) / 100`. The Four Horsemen are covered in their own sectio
 
 **Your fighter:** `mBaseAtkUpScale` and `mBaseDefUpScale` are both **1.0**. That is the class default
 (`Default__BrgCommonPawn_CustomChara`), and nothing on the player's path changes it. Only enemy fighters
-(Haters, Fort defenders), the Horsemen and one scripted NPC set it.
+(Haters, TDM defenders), the Horsemen and one scripted NPC set it.
 
 ## Native: how the fighter's totals are built
 
@@ -311,7 +311,7 @@ Read from the script (`BrgCommonPawn_CustomChara.GetSkillStatus`) and its native
   copied decals are added too. Each decal is a `master_skill` row: `type` plus `val0`–`val5`.
 - **Two passes over the same list:**
   1. The native helper handles 172 types: flat boosts, rates, per-weapon boosts and crit.
-  2. The script `switch` handles the conditional ones: faction, armour set, element, Fort, weapon + armour series.
+  2. The script `switch` handles the conditional ones: faction, armour set, element, TDM, weapon + armour series.
   A few types appear in both passes (`FIREANGEL`, `ELECTROBEAST`, `WHITEFEATHER`).
 - **Notation:**
   - `Vn` = `valn`, and `Pn` = `valn × 0.01`.
@@ -341,7 +341,7 @@ Read from the script (`BrgCommonPawn_CustomChara.GetSkillStatus`) and its native
   no-damage-chance decals and sets; `ATK_CHARGED` and the Battle Axe set. The equip-requirement discount rates
   are also capped at 1.0.
 - **Who it works for** (`meCharaType`: 0 Player, 1 Enemy):
-  - Only when worn by an **enemy** fighter (a Hater or a Fort defender), never by your fighter:
+  - Only when worn by an **enemy** fighter (a Hater or a TDM defender), never by your fighter:
     - `GUARD_HEADSHOT`, `GUARD_HEADSHOT_EX`, `PHOENIX`, `ANTI_MSR_*`
     - `ATKUP_FORTGUARD`, `HPUP_FORTGUARD`, `ATKDEFHPUP_FORTGUARD`
   - Player only: `ATKUP_DEFUP_D` and `ASSAULT_ATKUP_WOT`.
@@ -375,7 +375,7 @@ These change `Total.ArmL/RAttackPower`, `NakedAtkPower`, `DefencePower` or the s
 | `ARRANGE_STATUP_ALL` | 3+ pieces of any one faction: faction rate `+P0`, def `+P1`, crit `+V2` | 20, 20, 20 |
 | `PECKER_ABILITY_UP` | Pecker + DIY series 019: atk `+P0/P1/P2`, def `+P3/P4/P5` | |
 | Weapon "ability up" sets | def boosts for Spear, Thunder Rod, Flame Radiation, Morning Star, Fireworks, Square Timber, Hammer (3 pc) | |
-| `ATKUP_FORTGUARD`, `ATKDEFHPUP_FORTGUARD`, `ATKUP_GAUGEUP_FORT`, `ASSAULT_ATKUP_WOT` | atk (and def/HP) `+P0…`, only during a Fort assault. The `FORTGUARD` ones work only for enemy fighters (defenders) | |
+| `ATKUP_FORTGUARD`, `ATKDEFHPUP_FORTGUARD`, `ATKUP_GAUGEUP_FORT`, `ASSAULT_ATKUP_WOT` | atk (and def/HP) `+P0…`, only during a TDM battle. The `FORTGUARD` ones work only for enemy fighters (defenders) | |
 
 Applied after the loop, from conditions at the time:
 
@@ -943,7 +943,7 @@ fighter.
   - Otherwise the floor's values from `master_floor`:
     - Generated Haters (`uid < 0`, class `CustomCharaZombie`): `zmbatkup/zmbdefup`.
     - Other players' fighters (class `CustomChara`): `peatkup/pedefup`.
-  - Fort events use `mFortAtkUpScale/mFortDefUpScale`.
+  - TDM battles use `mFortAtkUpScale/mFortDefUpScale`.
   - Both scales are floored at 0.
 - **Floor values:**
   - Early floors are negative, for example Metro −50 / −55 (×0.5 / ×0.45).

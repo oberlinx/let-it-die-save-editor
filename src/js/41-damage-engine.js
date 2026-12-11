@@ -52,7 +52,7 @@ const DMG_GUN_TYPES = new Set([4, 7, 17, 21, 25, 28, 31, 32, 45, 46, 63]);
 const DMG_NATIVE_TYPES = ['ATKUP', 'DEFUP', 'ATKUP_DEFUP', 'HPUP', 'HPUP_ATKUP', 'STRENGTHEN_BODY', 'STRENGTHEN_BODY_B', 'ATK_CRIATK_MONEYUP', 'ATKUP_CRIUP_DEFDOWN', 'DISALL_ATKUP_HPDWN', 'FIGHTER_STATUP', 'STATUP_K7', 'DMGUPLIFELOW_STATUP', 'STATUP_FASTEAT_HPCUREUP', 'CRIUP', 'CRIUP_ATKUP', 'CRIUP_ATKUP_K7', 'CRIUP_DECDUR_DOWN', 'CRI_ATKUP', 'HEADSHOTUP', 'RAGE_SPDUP_ATKUP_K7', 'ATKDEFUP_HPMAX', 'NATURALHEAL_ATKDEFUPHPMAX', 'ATKDEFUP_HPLOW', 'TOHEAVEN', 'ATKUP_NODMG', 'ATK_CHARGED', 'LESDMG_STEALTH', 'LESDMGFALL_ATKUPSTEALTH', 'DISCOUNT_ALL_NMH', 'WDMG_DOWN', 'WEP_SPDUP', 'DMGUP_ELIFELOW', 'ATKUP_ANTI_HIGHLV', 'ATKUPSURROUNDENEMY', 'JUST_GUARD_ATK_UP', 'FINAL_BLOW', 'SPDUP_DODGEUP_NMH', 'DOWNDAMAGE_DOWN', 'SANDBAG', 'NODMG_CRI', 'DEFUP_DEATH_PROOF', 'DEFUP_NODMG_RANDOM', 'GUN_BURST_WOT', 'ZERO_POSITION_SHOT_WOT', 'DEFUP_RAGEGAUGEUP_FORT', 'NODMG_RANDOM_WOT']
   .concat(Object.keys(DMG_ATKUP_FIELD).map(k => k + '_ATK_UP'), Object.keys(DMG_K7_FIELD)).map(t => 'SKLTP_' + t);
 const DMG_NODMG_TYPES = ['ABPUP', 'ADVENTURE', 'DEATH_PROOF', 'DECDUR_DOWN', 'DECELEC', 'DECFIRE', 'DEC_FIREELEC_WOT', 'DISCOUNT_ALL', 'DISCOUNT_DEX', 'DISCOUNT_HP', 'DISCOUNT_LUK', 'DISCOUNT_STM', 'DISCOUNT_STR', 'DISCOUNT_VIT', 'DODGEUP', 'DRAIN', 'EV_DISCOUNT', 'EXPLODEENEMYKILL_DRAIN', 'EXPLODE_ENEMYKILL', 'EXPUP', 'FASTEAT', 'FAST_RELOAD', 'FIRE_DISCOVERY', 'GAUGEUP_REVENGE_WOT', 'GRAVITY_DROPKICK', 'HARD_STAN', 'HPCUREUP', 'JUSTGUARD_EXTEND', 'LESDMG_FALLING', 'LESS_DIFFUSION_WOT', 'LILYBERGAMO', 'MONEYUP', 'MSRUP', 'NATURAL_HEAL_UP', 'NODMG_FALLING', 'NO_EYE_DAMAGE_FORTGUARD', 'PATROL_WOT', 'RAGE_GAUGE_FORT_UP', 'RAGE_GAUGE_STARTUP_SPDUP', 'RAGE_GAUGE_START_UP', 'RESOURCEUP_DECDURDOWN', 'REVIVALTIME_EXTEND', 'RGSPDUP', 'RGSPDUP_RDURDOWN', 'SEARCHITEM_MONEYUP_K7', 'SEARCHLIFT_SPIRITUP_K7', 'SEARCHUP_ITEM', 'SEASONING_M', 'SHORT_DROPKICK', 'SLASHSTRIKE_DECDURDOWN', 'SNOWWHITE', 'SPDUP', 'SPIRIT_UP', 'STATUS_AILMENT_DISABLE_S', 'STEALTHUP', 'STMNUP', 'STMUP_DASHDODGE'].map(t => 'SKLTP_' + t);
-// Decals that only work on an enemy fighter (Hater / Fort defender), and ones that only work on your own fighter.
+// Decals that only work on an enemy fighter (Hater / TDM defender), and ones that only work on your own fighter.
 const DMG_ENEMY_ONLY = ['GUARD_HEADSHOT', 'GUARD_HEADSHOT_EX', 'PHOENIX', 'ATKUP_FORTGUARD', 'HPUP_FORTGUARD', 'ATKDEFHPUP_FORTGUARD'].map(t => 'SKLTP_' + t);
 const DMG_PLAYER_ONLY = ['ATKUP_DEFUP_D', 'ASSAULT_ATKUP_WOT'].map(t => 'SKLTP_' + t);
 // Rage-move set boosts (GetSkillMoveSkillAtkRate): move ID pattern -> decal status field.
@@ -223,7 +223,7 @@ function dmgBlankSpec(type, grade, lb) {
 }
 
 // ---- building a fighter's totals ----
-// cond: the situation the decals look at (HP, floor, Fort, enemies around, one-shot buffs, ...). See dmgDefaultCond.
+// cond: the situation the decals look at (HP, floor, TDM, enemies around, one-shot buffs, ...). See dmgDefaultCond.
 function dmgDefaultCond() {
   return { hpPct: 100, floor: 0, fort: false, fortRevenge: false, enemies: 1, provoked: false, justGuarded: false, dodged: false, noDmgKills: 0, bagSpare: 0, mush: 'none', trump: 0, targetMush: 'none', neoHell: false };
 }

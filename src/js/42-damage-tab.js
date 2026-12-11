@@ -34,7 +34,7 @@ const DMG_COND_TOGGLES = {
   justGuarded: ['Just guarded before this hit', ['JUST_GUARD_ATK_UP', 'SPDUP_DODGEUP_NMH', 'SPEAR_ABILITY_UP']],
   provoked: ['Provoked before this hit', ['FINAL_BLOW', 'BEAM_MACHETE_UP_NMH', 'BEAM_MACHETE_ABILITY_UP']],
   dodged: ['Dodged before this hit', ['KNIFE_ABILITY_UP', 'REVOLVER_ABILITY_UP']],
-  fort: ['Fort assault', ['ATKUP_GAUGEUP_FORT', 'ASSAULT_ATKUP_WOT', 'DEFUP_RAGEGAUGEUP_FORT', 'ATKUP_FORTGUARD', 'HPUP_FORTGUARD', 'ATKDEFHPUP_FORTGUARD']],
+  fort: ['TDM battle', ['ATKUP_GAUGEUP_FORT', 'ASSAULT_ATKUP_WOT', 'DEFUP_RAGEGAUGEUP_FORT', 'ATKUP_FORTGUARD', 'HPUP_FORTGUARD', 'ATKDEFHPUP_FORTGUARD']],
   backstab: ['Stealth backstab', ['LESDMG_STEALTH', 'LESDMGFALL_ATKUPSTEALTH', 'DISCOUNT_ALL_NMH']],
   stomp: ['Stomp on a downed target', ['WDMG_DOWN']]
 };
