@@ -18,7 +18,8 @@
 //    Animals (logged frog and lizard): 2 HP, defence 30, VIT 10, no resistance, so a punch kills one.
 // 7. Research rounding: each research bonus is added to the running total as a float32, then truncated.
 // 8. Mastery rounding: mastery rewards are summed as float32 (val0 × 0.01, level by level), as the game does.
-// 9. Sanity: for each fighter with a weapon in the given saves (default: those in tools/tests.config.json, first 3),
+// 9. Fireworks Addict: the Fireworks' rate is applied to its projectiles (shots, rage shots), not its bash.
+// 10. Sanity: for each fighter with a weapon in the given saves (default: those in tools/tests.config.json, first 3),
 //    one hit on a Tuber and a boss gives a positive, finite number, min <= max, and crit >= non-crit.
 // masters.db comes from tools/tests.config.json ("masters").
 const fs = require('fs');
@@ -142,6 +143,17 @@ const ok = msg => console.log('  ok   ' + msg);
   console.log('  info ' + mr);
   if (!/ 11:15 12:15 /.test(' ' + mr + ' ')) fail(`bare-body attack by bare-hand mastery: ${mr} (want 15 at 11 and 12)`); else ok('bare-hand mastery sums in float32 like the game (11-12: bare body 15, not 16)');
 
+  console.log('Fireworks Addict');
+  const fw = ed.run(`(() => {
+    const spec = { cid: null, name: 'fw', type: 'COL', grade: 6, lb: 4, lvl: 1, stat: { hp: 10, str: 10, dex: 10, vit: 10, stm: 10, luk: 1 }, arms: { R: { ptid: 'PT_ARM_WP044_001', lvl: 10, dur: null }, L: null }, quick: { R: [], L: [] }, armor: {},
+      slots: 1, decals: [], decalsCut: [], mastery: {}, research: {}, totalDied: 0, escdie: 0, enemy: false, atkScale: 1, defScale: 1 };
+    const tgt = dmgTargetCustom({ level: 1, hp: 1, def: 0, vit: 0, resist: [0, 100, 100, 100, 100, 100, 100] });
+    const hit = (d, id) => { spec.decals = d; return dmgHit(dmgBuild(spec, {}), tgt, { id, rage: /Special/.test(id) }, { arm: 'R', roll: 0, crit: false }).damage; };
+    const r = id => (hit(['SKL_FIREWKS_ATK_UP_01_P'], id) / hit([], id)).toFixed(2);
+    return [r('ANI_CH_ATK_WP44_Fire'), r('ANI_CH_ATK_WP44_Special'), r('ANI_CH_ATK_WP44_Attack')].join(' ');
+  })()`);
+  // the game applies AtkUpWeaponFireworks on the projectile path (BrgProjectile_Fireworks / FireworksSp): shots and rage shots, not the bash
+  if (fw !== '1.30 1.30 1.00') fail(`Fireworks Addict on shot / rage / bash: ${fw} (want 1.30 1.30 1.00)`); else ok('Fireworks Addict: shots and rage shots ×1.30, the bash ×1');
   console.log('Sanity');
   let saves = process.argv.slice(2);
   if (!saves.length && cfg.saves) saves = [].concat(...[].concat(cfg.saves).map(p => collectSaves(p, cfg.depth || 2))).slice(0, 3);

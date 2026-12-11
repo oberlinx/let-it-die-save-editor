@@ -397,6 +397,12 @@ WeaponRate = AtkUpWeapon[weapon type] × ArmXWeaponAttrUpRate × ArmXCategoryAtk
 
 This is one factor of **AdjustRate** in Step 1.
 
+**Fireworks (`PTARMTP_44`):** it isn't in the function's per-hand weapon list, so a hit with the hand gets no
+`AtkUpWeapon` rate. Its rate is applied on the projectile path instead: when the hit is a `BrgProjectile_Fireworks`
+(shot) or `BrgProjectile_FireworksSp` (rage shot), the rate is × `AtkUpWeaponFireworks`, which `FIREWKS_ATK_UP`
+(Fireworks Addict, +30%) raises in the native decal helper. The bash gets no Fireworks rate, and the M2G-87's fireworks
+round (`BrgProjectile_RedNapalmFireworks`) is skipped.
+
 **Faction (`ArmXCategoryAtkUpRate`, starts at 1.0):**
 
 | Type | Effect | DB values |

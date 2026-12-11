@@ -38,7 +38,8 @@ const DMG_ARMOR_SITES = [['HEAD', 'EQSITE_HEAD', '_HEAD_', 'Research_Head', 'HEA
 
 // PTARMTP number -> the game's EBrgWeaponType (what the decal script's GetWeaponType compares against).
 const DMG_WEAPON_ENUM = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 55, 9: 57, 10: 58, 11: 8, 12: 9, 13: 10, 14: 59, 15: 60, 16: 11, 17: 12, 18: 13, 19: 24, 20: 16, 21: 14, 22: 61, 23: 15, 24: 17, 25: 18, 26: 19, 27: 62, 28: 23, 29: 20, 30: 22, 31: 21, 32: 29, 33: 25, 34: 34, 35: 32, 36: 31, 37: 36, 38: 38, 39: 41, 40: 39, 41: 28, 42: 35, 43: 33, 44: 26, 45: 42, 46: 27, 47: 37, 48: 30, 50: 40, 51: 43, 52: 44, 53: 45, 54: 46, 55: 47, 56: 48, 57: 49, 58: 50, 59: 51, 62: 52, 63: 53, 64: 54 };
-// PTARMTP number -> the AtkUpWeapon<field> GetWeaponSkillAtkUpRate uses for it (types not listed get no weapon rate).
+// PTARMTP number -> the AtkUpWeapon<field> GetWeaponSkillAtkUpRate uses for it (types not listed get no weapon rate,
+// except Fireworks, whose shots get AtkUpWeaponFireworks on the projectile path: see dmgHit).
 const DMG_WEAPON_RATE_FIELD = { 11: 'Hammer', 1: 'Machete', 26: 'Sabre', 31: 'AssaultRifle', 37: 'Iron', 4: 'Crossbow', 16: 'Katana', 43: 'IceHockey', 6: 'CircleSaw', 17: 'Revolver', 19: 'Sword', 48: 'ChainSaw', 28: 'PitchingMachine', 2: 'Knife', 20: 'Claw', 35: 'Bowling', 42: 'Cleaver', 25: 'SniperRifle', 5: 'NailBat', 12: 'Pecker', 45: 'RocketLauncher', 3: 'BattleAxe', 21: 'ShotGun', 41: 'Bike', 47: 'ThunderRod', 18: 'StunRod', 36: 'Drill', 32: 'NailGun', 34: 'Arcwelding', 29: 'FireRod', 40: 'FireBaton', 38: 'Shovel', 7: 'FireRadiation', 39: 'ThrowingKnife', 24: 'MorningStar', 46: 'Archery', 30: 'BoxingGlove', 33: 'Yoyo', 13: 'Spear', 62: 'Shishimai', 63: 'TaserGun', 64: 'SquareTimber' };
 // <X>_ATK_UP decal name part -> AtkUpWeapon<field>.
 const DMG_ATKUP_FIELD = { ARCHERY: 'Archery', ARCWELDING: 'Arcwelding', BATTLEAXE: 'BattleAxe', BAT: 'NailBat', BIKE: 'Bike', BOWLING: 'Bowling', BOXINGGLOVE: 'BoxingGlove', CHAINSAW: 'ChainSaw', CIRCLESAW: 'CircleSaw', CLAW: 'Claw', CLEAVER: 'Cleaver', CROSSBOW: 'Crossbow', DRILL: 'Drill', FIREBATON: 'FireBaton', FIREROD: 'FireRod', FIREWKS: 'Fireworks', FLAMERADIATION: 'FireRadiation', HAMMER: 'Hammer', ICEHOCKEY: 'IceHockey', IRON: 'Iron', KATANA: 'Katana', KNIFE: 'Knife', MACHETE: 'Machete', MORNINGSTAR: 'MorningStar', NAILGUN: 'NailGun', PECKER: 'Pecker', PITCHINGMACHINE: 'PitchingMachine', REVOLVER: 'Revolver', RIFLE: 'AssaultRifle', ROCKETLAUNCHER: 'RocketLauncher', SABER: 'Sabre', SHISHIMAI: 'Shishimai', SHOTGUN: 'ShotGun', SHOVEL: 'Shovel', SNIPERRIFLE: 'SniperRifle', SPEAR: 'Spear', SQUARETIMBER: 'SquareTimber', STUNROD: 'StunRod', SWORD: 'Sword', TASERGUN: 'TaserGun', THROWINGKNIFE: 'ThrowingKnife', THUNDERROD: 'ThunderRod', YOYO: 'Yoyo' };
@@ -690,8 +691,10 @@ function dmgHit(att, tgt, move, opt) {
     const r = dmgF(1 + dmgF(S.AtkUpSurroundedEnemy * n));
     if (n > 0) { adj = dmgF(adj * r); adjParts.push([`Surrounded (${n})`, r]); }
   }
-  // GetWeaponSkillAtkUpRate
-  const fld = DMG_WEAPON_RATE_FIELD[a.num];
+  // GetWeaponSkillAtkUpRate. Fireworks (PTARMTP_44) isn't in the game's per-hand list; its rate is applied on the
+  // projectile path instead (BrgProjectile_Fireworks / FireworksSp), so only its shots and rage shots get it, not the bash.
+  const fireworksShot = a.num === 44 && /^ANI_CH_ATK_WP44_(Fire|Special)/.test((move && move.id) || '');
+  const fld = DMG_WEAPON_RATE_FIELD[a.num] || (fireworksShot ? 'Fireworks' : null);
   let wr = dmgF(1);
   if (!naked) {
     const wAtk = fld ? S['AtkUpWeapon' + fld] : 1;
