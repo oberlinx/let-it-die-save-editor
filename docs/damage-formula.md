@@ -281,6 +281,10 @@ Total.DefenceAttrParamArray[e] −= armour resistance sum[e], floored at 0
 `master_expert_lvl_reward` with `lvl` ≤ the fighter's mastery level. Example: Machete (PTARMTP_01)
 gets +5% at 2, +10% at 3, … +61% at 20.
 
+**Rounding (native `0x140fcb870`):** the rows are added one at a time in level order, each `val0 × 0.01` in
+float32, and the multiplier is `float32(1 + sum)`. The same goes for the `RAGEMOVE` rows. This can come out a hair
+low: bare hands at mastery 11–12 sum to 0.59999996, so the bare body is `trunc(10 × 1.5999999)` = **15**, not 16.
+
 ### Decals into totals (`ReflectionSkillStatus`, `0x140fb7690`)
 
 Decal attack (ArmL/ArmR/naked), defence and stat values are **added** to the totals

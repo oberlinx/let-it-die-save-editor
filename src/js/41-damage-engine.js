@@ -237,7 +237,11 @@ function dmgBuild(spec, cond, opts) {
   for (const [k, K] of DMG_STATS) { const lv = Number(spec.stat[k]) || 1, row = arr(AP.bodylvlsts).find(r => r.type === spec.type && r.grade === spec.grade && r.lvl === lv); body[K] = row ? Number(row[k]) || 0 : 0; if (!row) notes.push(`No ${k.toUpperCase()} row for this class and level.`); }
   // gear
   const research = spec.research || {};
-  const masteryRate = (pt, type) => { const lvl = (spec.mastery || {})[pt] || 1; let r = 0; for (const x of arr(I.expert[pt])) if (x.type === type && Number(x.lvl) <= lvl) r += Number(x.val0) || 0; return r; };
+  const masteryRows = (pt, type) => { const lvl = (spec.mastery || {})[pt] || 1; return arr(I.expert[pt]).filter(x => x.type === type && Number(x.lvl) <= lvl).sort((a, b) => Number(a.lvl) - Number(b.lvl)); };
+  const masteryRate = (pt, type) => masteryRows(pt, type).reduce((r, x) => r + (Number(x.val0) || 0), 0);
+  // The game (0x140fcb870) adds each level's val0 × 0.01 as float32, in level order, then 1 + that sum: bare hands at
+  // 11-12 sum to 0.59999996, so the bare body is 15, not 16.
+  const masteryMul = (pt, type) => { let r = 0; for (const x of masteryRows(pt, type)) r = dmgF(r + dmgF(dmgF(Number(x.val0) || 0) * DMG_P01)); return dmgF(1 + r); };
   const arms = {};
   const equip = { ArmLAttackAttrParamArray: [0, 0, 0, 0, 0, 0, 0], ArmRAttackAttrParamArray: [0, 0, 0, 0, 0, 0, 0], CategoryArmLAtk: {}, CategoryArmRAtk: {}, CategoryDef: {}, CategoryArmorNum: {}, bDoubleGripR: false };
   for (const f of Object.values(DMG_FACTIONS)) { equip.CategoryArmLAtk[f] = 0; equip.CategoryArmRAtk[f] = 0; equip.CategoryDef[f] = 0; equip.CategoryArmorNum[f] = 0; }
@@ -250,8 +254,8 @@ function dmgBuild(spec, cond, opts) {
       // hand's total, which punches use (checked against a logged session: 14 -> 65 at mastery 20).
       const fp = { ptid: DMG_FIST_PART, lvl: 1, dur: null }, fs = dmgPartStatus(fp);
       const fsplit = (I.atkattr[DMG_FIST_PART] || [0, 0, 100, 0, 0, 0, 0]).slice();
-      const fres = fs ? dmgResearchAdd(fs.attack, fsplit, research) : 0, fm = masteryRate('PTARMTP_00', 'MASTER_LVL_RWDTP_ATKUP'), fmul = dmgF(1 + fm / 100);
-      arms[hand] = { empty: true, fist: true, num: 0, ptarm: 'PTARMTP_00', enumType: 0, base: fs ? fs.attack : 0, research: fres, attack: fs ? Math.trunc(dmgF((fs.attack + fres) * fmul)) : 0, split: fsplit, masteryAtk: fm, masteryRage: masteryRate('PTARMTP_00', 'MASTER_LVL_RWDTP_RAGEMOVE') };
+      const fres = fs ? dmgResearchAdd(fs.attack, fsplit, research) : 0, fm = masteryRate('PTARMTP_00', 'MASTER_LVL_RWDTP_ATKUP'), fmul = masteryMul('PTARMTP_00', 'MASTER_LVL_RWDTP_ATKUP');
+      arms[hand] = { empty: true, fist: true, num: 0, ptarm: 'PTARMTP_00', enumType: 0, base: fs ? fs.attack : 0, research: fres, attack: fs ? Math.trunc(dmgF((fs.attack + fres) * fmul)) : 0, split: fsplit, masteryAtk: fm, masteryRage: masteryRate('PTARMTP_00', 'MASTER_LVL_RWDTP_RAGEMOVE'), masteryRageMul: masteryMul('PTARMTP_00', 'MASTER_LVL_RWDTP_RAGEMOVE') };
       equip[hand === 'L' ? 'ArmLAttackAttrParamArray' : 'ArmRAttackAttrParamArray'] = fsplit;
       continue;
     }
@@ -259,11 +263,11 @@ function dmgBuild(spec, cond, opts) {
     const split = (I.atkattr[p.ptid] || [0, 0, 0, 0, 0, 0, 0]).slice();
     const resAdd = dmgResearchAdd(st.attack, split, research);
     const mAtk = masteryRate(ptarm, 'MASTER_LVL_RWDTP_ATKUP');
-    const mul = dmgF(1 + mAtk / 100);
+    const mul = masteryMul(ptarm, 'MASTER_LVL_RWDTP_ATKUP');
     // ReflectionEquipStatus: one truncation of (attack + research) × mastery (828 of 828 logged arms)
     const total = Math.trunc(dmgF((st.attack + resAdd) * mul));
     const fac = DMG_FACTIONS[st.rec.drcat] || null;
-    arms[hand] = { empty: false, part: p, rec: st.rec, num: n, ptarm, enumType: DMG_WEAPON_ENUM[n] || 0, doubleGrip: pr.grip === 'GRIP_DOUBLE', gun: DMG_GUN_TYPES.has(n), faction: fac, base: st.attack, research: resAdd, masteryAtk: mAtk, masteryRage: masteryRate(ptarm, 'MASTER_LVL_RWDTP_RAGEMOVE'), attack: total, split, sklmv: st.rec.sklmv || pr.sklmv || '', maxDur: st.maxDur, durRate: st.durRate, grdscl: Number(st.rec.grdscl) || 100, hsscl: Number(st.rec.hsscl) || 0, grgscl: Number(st.rec.grgscl) || 100 };
+    arms[hand] = { empty: false, part: p, rec: st.rec, num: n, ptarm, enumType: DMG_WEAPON_ENUM[n] || 0, doubleGrip: pr.grip === 'GRIP_DOUBLE', gun: DMG_GUN_TYPES.has(n), faction: fac, base: st.attack, research: resAdd, masteryAtk: mAtk, masteryRage: masteryRate(ptarm, 'MASTER_LVL_RWDTP_RAGEMOVE'), masteryRageMul: masteryMul(ptarm, 'MASTER_LVL_RWDTP_RAGEMOVE'), attack: total, split, sklmv: st.rec.sklmv || pr.sklmv || '', maxDur: st.maxDur, durRate: st.durRate, grdscl: Number(st.rec.grdscl) || 100, hsscl: Number(st.rec.hsscl) || 0, grgscl: Number(st.rec.grgscl) || 100 };
     equip[hand === 'L' ? 'ArmLAttackAttrParamArray' : 'ArmRAttackAttrParamArray'] = split;
     if (fac) equip[hand === 'L' ? 'CategoryArmLAtk' : 'CategoryArmRAtk'][fac] = total;
   }
@@ -290,7 +294,7 @@ function dmgBuild(spec, cond, opts) {
   const chara = {};
   for (const [, K] of DMG_STATS) chara[K] = body[K] + Math.trunc(ofs[K] * body[K] / 100);
   const nakedBase = dmgConst('NAKED_ATK', 10);
-  const naked = Math.trunc(dmgF(nakedBase * dmgF(1 + masteryRate('PTARMTP_00', 'MASTER_LVL_RWDTP_ATKUP') / 100)));
+  const naked = Math.trunc(dmgF(nakedBase * masteryMul('PTARMTP_00', 'MASTER_LVL_RWDTP_ATKUP')));
   // the bare body's defence (NAKED_DEF, mNakedDefPower) is part of the base the decals scale (logged: 17320 + 30 -> 35045)
   const nakedDef = dmgConst('NAKED_DEF', 30);
   const T = { ArmRAttackPower: arms.R.attack || 0, ArmLAttackPower: arms.L.attack || 0, NakedAtkPower: naked, DefencePower: defence + nakedDef, CharaStatus: Object.assign({}, chara) };
@@ -663,7 +667,7 @@ function dmgHit(att, tgt, move, opt) {
   if (opt.charge && opt.charge !== 1) { ap = dmgF(ap * dmgF(opt.charge)); steps.push({ k: 'charge', label: 'Charge', x: opt.charge }); }
   let rage = 1;
   if (move && move.rage) {
-    const mst = dmgF(1 + a.masteryRage / 100);
+    const mst = a.masteryRageMul || dmgF(1 + (a.masteryRage || 0) / 100);
     let set = 1, setLabel = '';
     for (const [re, f, l] of DMG_SKILLMOVE_SET) if (re.test(a.sklmv || '')) { set = S[f]; setLabel = l; }
     const mv = dmgIdx().sklmv[a.sklmv];

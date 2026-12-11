@@ -17,7 +17,8 @@
 //    jump attack uses the bare-body total with no weapon rates, and an armour-piercing shot doubles the arm total.
 //    Animals (logged frog and lizard): 2 HP, defence 30, VIT 10, no resistance, so a punch kills one.
 // 7. Research rounding: each research bonus is added to the running total as a float32, then truncated.
-// 8. Sanity: for each fighter with a weapon in the given saves (default: those in tools/tests.config.json, first 3),
+// 8. Mastery rounding: mastery rewards are summed as float32 (val0 × 0.01, level by level), as the game does.
+// 9. Sanity: for each fighter with a weapon in the given saves (default: those in tools/tests.config.json, first 3),
 //    one hit on a Tuber and a boss gives a positive, finite number, min <= max, and crit >= non-crit.
 // masters.db comes from tools/tests.config.json ("masters").
 const fs = require('fs');
@@ -126,6 +127,20 @@ const ok = msg => console.log('  ok   ' + msg);
   // 750 × 41.6% is 311.99998 in float32: alone it truncates to 311, but the game adds it to 750 first (1062)
   const rrWant = '1062 311 750 1062';
   if (rr !== rrWant) fail(`research onto the running total gave ${rr}, want ${rrWant}`); else ok('research is added to the running total before truncating (750 + 41.6% = 1062, not 1061)');
+
+  console.log('Mastery rounding');
+  const mr = ed.run(`(() => {
+    const out = [];
+    for (const lvl of [1, 10, 11, 12, 13, 20]) {
+      const spec = { cid: null, name: 'bare', type: 'COL', grade: 6, lb: 4, lvl: 1, stat: { hp: 1, str: 1, dex: 1, vit: 1, stm: 1, luk: 1 }, arms: { R: null, L: null }, quick: { R: [], L: [] }, armor: {},
+        slots: 0, decals: [], decalsCut: [], mastery: { PTARMTP_00: lvl }, research: {}, totalDied: 0, escdie: 0, enemy: false, atkScale: 1, defScale: 1 };
+      out.push(lvl + ':' + dmgBuild(spec, { hpPct: 100 }).total.NakedAtkPower);
+    }
+    return out.join(' ');
+  })()`);
+  // bare hands 11-12: the float32 sum of the level rewards is 0.59999996, so 10 × 1.5999999 truncates to 15 (16 with exact maths)
+  console.log('  info ' + mr);
+  if (!/ 11:15 12:15 /.test(' ' + mr + ' ')) fail(`bare-body attack by bare-hand mastery: ${mr} (want 15 at 11 and 12)`); else ok('bare-hand mastery sums in float32 like the game (11-12: bare body 15, not 16)');
 
   console.log('Sanity');
   let saves = process.argv.slice(2);
