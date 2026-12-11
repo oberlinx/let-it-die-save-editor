@@ -33,7 +33,7 @@ const DMG_ATTR_INDEX = { ATKATTR_SLASH: 1, ATKATTR_HIT: 2, ATKATTR_SHOOT: 3, ATK
 const DMG_STATS = [['hp', 'Hp'], ['str', 'Str'], ['dex', 'Dex'], ['vit', 'Vit'], ['stm', 'Stamina'], ['luk', 'Luk']];
 const DMG_PRMOFS = { PRMOFS_HP: 'Hp', PRMOFS_STM: 'Stamina', PRMOFS_STR: 'Str', PRMOFS_DEX: 'Dex', PRMOFS_VIT: 'Vit', PRMOFS_LUK: 'Luk' };
 const DMG_FACTIONS = { DRCAT_HOMECENTER: 'HomeCenter', DRCAT_MILITARY: 'Military', DRCAT_FANTASY: 'Fantasy', DRCAT_SPORT: 'Sport' };
-const DMG_FACTION_LABEL = { HomeCenter: 'Home Center', Military: 'Military', Fantasy: 'Fantasy', Sport: 'Sports' };
+const DMG_FACTION_LABEL = { HomeCenter: 'DoD', Military: 'War Ensemble', Fantasy: 'Candle Wolf', Sport: 'M.I.L.K.' };
 const DMG_ARMOR_SITES = [['HEAD', 'EQSITE_HEAD', '_HEAD_', 'Research_Head', 'HEAD'], ['BODY', 'EQSITE_BODY', '_TOPS_', 'Research_Tops', 'BODY'], ['LEGS', 'EQSITE_LEGS', '_BTM_', 'Research_Btms', 'LEGS']];
 
 // PTARMTP number -> the game's EBrgWeaponType (what the decal script's GetWeaponType compares against).

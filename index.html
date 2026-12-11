@@ -22115,7 +22115,7 @@ const DMG_ATTR_INDEX = { ATKATTR_SLASH: 1, ATKATTR_HIT: 2, ATKATTR_SHOOT: 3, ATK
 const DMG_STATS = [['hp', 'Hp'], ['str', 'Str'], ['dex', 'Dex'], ['vit', 'Vit'], ['stm', 'Stamina'], ['luk', 'Luk']];
 const DMG_PRMOFS = { PRMOFS_HP: 'Hp', PRMOFS_STM: 'Stamina', PRMOFS_STR: 'Str', PRMOFS_DEX: 'Dex', PRMOFS_VIT: 'Vit', PRMOFS_LUK: 'Luk' };
 const DMG_FACTIONS = { DRCAT_HOMECENTER: 'HomeCenter', DRCAT_MILITARY: 'Military', DRCAT_FANTASY: 'Fantasy', DRCAT_SPORT: 'Sport' };
-const DMG_FACTION_LABEL = { HomeCenter: 'Home Center', Military: 'Military', Fantasy: 'Fantasy', Sport: 'Sports' };
+const DMG_FACTION_LABEL = { HomeCenter: 'DoD', Military: 'War Ensemble', Fantasy: 'Candle Wolf', Sport: 'M.I.L.K.' };
 const DMG_ARMOR_SITES = [['HEAD', 'EQSITE_HEAD', '_HEAD_', 'Research_Head', 'HEAD'], ['BODY', 'EQSITE_BODY', '_TOPS_', 'Research_Tops', 'BODY'], ['LEGS', 'EQSITE_LEGS', '_BTM_', 'Research_Btms', 'LEGS']];
 
 // PTARMTP number -> the game's EBrgWeaponType (what the decal script's GetWeaponType compares against).
@@ -23074,6 +23074,8 @@ function renderDamage() {
 }
 
 function dmgOpts(list, cur) { return list.map(([v, l]) => `<option value="${escapeHtml(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${escapeHtml(l)}</option>`).join(''); }
+// Decal name without "(Premium)": the premium and normal versions have the same values, so the label adds nothing here.
+function dmgDecalName(id) { const r = SKL_INDEX[id]; return (r && r.name) || id; }
 function dmgNum(n, d) { if (n == null || !Number.isFinite(n)) return '—'; return d ? n.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d }) : Math.round(n).toLocaleString(); }
 function dmgField(label, inner, wide) { return `<div class="field${wide ? ' dmgWide' : ''}"><label>${label}</label>${inner}</div>`; }
 function dmgInput(key, val, attrs) { return `<input type="number" data-dmg="${key}" value="${escapeHtml(val)}" ${attrs || ''} style="width:100%; ${DMG_SEL}">`; }
@@ -23109,7 +23111,7 @@ function dmgAttackerHtml(att, res) {
       ${dmgField('Fighter', `<select data-dmg-fighter style="width:100%; ${DMG_SEL}">${dmgOpts(fighters, DMG.cid)}</select>`, true)}
       ${custom ? dmgField('Class', `<select data-dmg-spec="type" style="width:100%; ${DMG_SEL}">${dmgOpts(Object.keys(CLASS_NAMES).filter(k => k !== 'OLD').map(k => [k, CLASS_NAMES[k]]), spec.type)}</select>`) + dmgField('Grade', `<select data-dmg-spec="grade" style="width:100%; ${DMG_SEL}">${dmgOpts(Array.from({ length: gradeMax() }, (_, i) => [i + 1, 'Grade ' + (i + 1)]), spec.grade)}</select>`) + dmgField('Limit Break', `<select data-dmg-spec="lb" style="width:100%; ${DMG_SEL}">${dmgOpts(Array.from({ length: maxLimitBreakFor(spec.type, spec.grade) + 1 }, (_, i) => [i, i ? 'LB ' + i : 'None']), spec.lb)}</select>`) : ''}
     </div>
-    ${spec.decalsCut && spec.decalsCut.length ? `<div class="warnNote">This fighter has more decals than slots in the save. Only the first ${spec.slots} are used here; left out: ${spec.decalsCut.map(id => escapeHtml(decalNameP(id))).join(', ')}.</div>` : ''}
+    ${spec.decalsCut && spec.decalsCut.length ? `<div class="warnNote">This fighter has more decals than slots in the save. Only the first ${spec.slots} are used here; left out: ${spec.decalsCut.map(id => escapeHtml(dmgDecalName(id))).join(', ')}.</div>` : ''}
     <div class="dmgStats">${DMG_STATS.map(([k, K]) => `<div class="dmgStat"><label>${k.toUpperCase()}</label><input type="number" data-dmg-stat="${k}" value="${spec.stat[k]}" min="1" max="${R.statCap}" title="Stat level (1 to ${R.statCap})" style="${DMG_SEL}"><b>${dmgNum(tot[K])}</b></div>`).join('')}</div>
     <div class="id" style="font-size:10.5px; margin:-2px 0 10px;">Stat levels above, totals with gear and decals in bold. HP ${dmgNum(att.healthMax)} · defence ${dmgNum(att.total.DefencePower)} · crit chance ${dmgNum(dmgCritChance(att, null, { arm: DMG.arm }), 1)}%</div>
     <div class="eyebrow" style="margin:6px 0;">Weapons <span class="id" style="text-transform:none; letter-spacing:0;">(pick the hand that hits)</span></div>
@@ -23118,7 +23120,7 @@ function dmgAttackerHtml(att, res) {
     <div class="eyebrow" style="margin:12px 0 6px;">Armour</div>
     <div class="dmgArmor">${DMG_ARMOR_SITES.map(([k]) => { const a = att.armor[k]; return a ? `<div>${partIcon(a.part.ptid, 22)}<span>${escapeHtml((PT_INDEX[a.part.ptid] || {}).name || a.part.ptid)} <span class="id">+${displayFromRaw(PT_INDEX[a.part.ptid], a.part.lvl)} · def ${dmgNum(a.defence)}${a.faction ? ' · ' + DMG_FACTION_LABEL[a.faction] : ''}</span></span></div>` : `<div class="id">No ${k.toLowerCase()} armour</div>`; }).join('')}</div>
     <div class="eyebrow" style="margin:12px 0 6px;">Decal slots <span class="id" style="text-transform:none; letter-spacing:0;">${spec.decals.length} / ${spec.slots} used</span></div>
-    <div class="chipRow" style="margin-top:0;">${spec.decals.map((id, i) => { const st = (att.states.find(s => s.id === id) || {}).state || 'unknown'; return `<div class="chip dmgChip st-${st}" title="${escapeHtml(SKL_INDEX[id] ? SKL_INDEX[id].type : id)}">${decalIcon(id, 22)}<span>${escapeHtml(decalNameP(id))}<br><span class="dmgSt">${DMG_STATE_LABEL[st]}</span></span><button data-dmg-rmdecal="${i}" title="Remove from this what-if">✕</button></div>`; }).join('') || '<span class="id">No decals.</span>'}</div>
+    <div class="chipRow" style="margin-top:0;">${spec.decals.map((id, i) => { const st = (att.states.find(s => s.id === id) || {}).state || 'unknown'; return `<div class="chip dmgChip st-${st}" title="${escapeHtml(SKL_INDEX[id] ? SKL_INDEX[id].type : id)}">${decalIcon(id, 22)}<span>${escapeHtml(dmgDecalName(id))}<br><span class="dmgSt">${DMG_STATE_LABEL[st]}</span></span><button data-dmg-rmdecal="${i}" title="Remove from this what-if">✕</button></div>`; }).join('') || '<span class="id">No decals.</span>'}</div>
     ${spec.decals.length < spec.slots ? `<div class="searchwrap" style="margin-top:8px;"><input type="text" id="dmg-decal-search" placeholder="Add a decal your account has..." style="${DMG_SEL}"><div class="acdrop" id="dmg-decal-drop"></div></div>` : `<div class="id" style="margin-top:6px;">All ${spec.slots} decal slots are full.</div>`}
     ${condInputs.length || condToggles.length ? `<div class="eyebrow" style="margin:12px 0 6px;">Decal conditions</div><div class="grid dmgTight">${condInputs.join('')}</div><div class="dmgChecks">${condToggles.join('')}</div>` : ''}
     <div class="eyebrow" style="margin:12px 0 6px;">Mushrooms</div>
@@ -23168,7 +23170,7 @@ function dmgTargetHtml(tgt) {
   }
   const b = tgt.build;
   const decals = b ? `<div class="eyebrow" style="margin:12px 0 6px;">Its decals <span class="id" style="text-transform:none; letter-spacing:0;">(only defence, resistance and the other defender-side effects change the damage you deal)</span></div>
-    <div class="chipRow" style="margin-top:0;">${b.spec.decals.map(id => { const st = (b.states.find(s => s.id === id) || {}).state || 'unknown'; return `<div class="chip dmgChip st-${st}">${decalIcon(id, 22)}<span>${escapeHtml(decalNameP(id))}<br><span class="dmgSt">${DMG_STATE_LABEL[st]}</span></span></div>`; }).join('') || '<span class="id">No decals.</span>'}</div>` : '';
+    <div class="chipRow" style="margin-top:0;">${b.spec.decals.map(id => { const st = (b.states.find(s => s.id === id) || {}).state || 'unknown'; return `<div class="chip dmgChip st-${st}">${decalIcon(id, 22)}<span>${escapeHtml(dmgDecalName(id))}<br><span class="dmgSt">${DMG_STATE_LABEL[st]}</span></span></div>`; }).join('') || '<span class="id">No decals.</span>'}</div>` : '';
   return `
     <div class="eyebrow" style="margin-bottom:8px;">Target</div>
     <div class="grid dmgTight">${dmgField('Kind', `<select data-dmg-tgt="kind" style="width:100%; ${DMG_SEL}">${dmgOpts(kinds, T.kind)}</select>`, true)}${pick}</div>
@@ -23181,7 +23183,7 @@ function dmgTargetHtml(tgt) {
     ${tgt.noCrit ? '<div class="capNote">This fighter can\'t be crit (No Critical decal).</div>' : ''}
     ${T.kind === 'fighter' && T.hkind !== 'own' ? '<div class="capNote">A Hater uses the same fighter maths, with its defence × the floor\'s scale.</div>' : ''}
     ${T.kind === 'beast' ? '<div class="capNote">Animals have 2 HP, so any hit that deals 2 or more kills them (the game shows no damage number). Fire doesn\'t damage them: it roasts them into the cooked version. Hitting one you\'re holding kills it, so it can no longer be caught. Logged for a frog and a lizard; the other animals are assumed to be the same.</div>' : ''}
-    ${T.kind === 'screamer' ? '<div class="capNote">A Screamer is a generated zombie: no weapon, no decals, its defence from its gear × the scale of its floor (floors 1-3 are about ×0.05). Its gear sets its resistances, and some armour has negative resistance (each DIY piece takes 5% more from shots). The tab cannot see which gear a Screamer wears, so pick what you think it has, or work backwards from a hit.</div>' : ''}
+    ${T.kind === 'screamer' ? '<div class="capNote">A Screamer is a generated zombie: no weapon, no decals, its defence from its gear × the scale of its floor (floors 1-3 are about ×0.05). Its gear sets its resistances, and some armour has negative resistance (each DoD piece takes 5% more from shots). The tab cannot see which gear a Screamer wears, so pick what you think it has, or work backwards from a hit.</div>' : ''}
     ${T.kind === 'ffm' ? `<div class="capNote">Built like a Hater with no decals: fixed gear at level 1, defence × ${tgt.defScale.toFixed(2)}. After the normal formula, the damage goes through ${escapeHtml(tgt.name)}'s own rate for your weapon${tgt.ffmType === 'whitesteel' ? '' : ' and a soft cap on hits over 1,000'}${tgt.hardRate ? `, and × ${tgt.hardRate} while the hard-damage window is open` : ''}. Thunder Rod and Fire Rod rates only count for HQ level 3+ rods.</div>` : ''}
     ${decals}`;
 }
@@ -23218,7 +23220,7 @@ function dmgResultHtml(att, tgt, res) {
       } catch (e) { /* a decal that can't be taken out on its own: leave it out of the list */ }
     }
     share = `<div class="eyebrow" style="margin:14px 0 6px;">What each active decal adds <span class="id" style="text-transform:none; letter-spacing:0;">(average hit with it, minus without it)</span></div>
-      <div class="dmgShare">${rows.map(([id, d, w]) => `<div>${decalIcon(id, 20)}<span>${escapeHtml(decalNameP(id))}</span><b>${d >= 0 ? '+' : ''}${dmgNum(d)}</b><span class="id">${w > 0 ? (d >= 0 ? '+' : '') + dmgNum(d / w * 100, 1) + '%' : ''}</span></div>`).join('') || '<span class="id">No active decal changes this hit.</span>'}</div>`;
+      <div class="dmgShare">${rows.map(([id, d, w]) => `<div>${decalIcon(id, 20)}<span>${escapeHtml(dmgDecalName(id))}</span><b>${d >= 0 ? '+' : ''}${dmgNum(d)}</b><span class="id">${w > 0 ? (d >= 0 ? '+' : '') + dmgNum(d / w * 100, 1) + '%' : ''}</span></div>`).join('') || '<span class="id">No active decal changes this hit.</span>'}</div>`;
   }
   const estimates = [];
   if (!res.move.id) estimates.push('no move data');
